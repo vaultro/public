@@ -1,4 +1,4 @@
-# Vaultro Community
+# Vaultro Public
 
 Este repositório contém a camada **aberta** da Vaultro: código de segurança e
 privacidade que pode ser auditado, tipos do SDK e documentação geral.
@@ -24,9 +24,16 @@ Qualquer código que importe ou implemente:
 - `WORKERS/relayer/**` ou lógica de admissão de intents;
 - scripts de deploy, `.env`, `.dev.vars`, chaves ou secrets.
 
-O CI deste repositório falha automaticamente se um Pull Request Violar
+O CI deste repositório falha automaticamente se um Pull Request violar
 alguma dessas regras. A aplicação das mudanças aprovadas no produto é feita
-pela equipe Vaultro no repositório privado.
+pela equipe Vaultro no repositório privado. `contracts/` e `docs/CONTRATOS.md`
+têm CODEOWNERS e não são alteráveis por contribuição externa.
+
+## Reportar vulnerabilidades
+
+**Não abra Issues públicos para falhas de segurança.** Reporte privadamente
+para `security@vaultro.com.br`, seguindo a política em `SECURITY.md`. Issues
+são para sugestões e correções de código já aberto.
 
 ## Licença
 

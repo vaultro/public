@@ -1,0 +1,5 @@
+# Mudanças em contratos e no índice de endereços exigem revisão dos mantenedores.
+# A fonte canônica é o código verificado no Etherscan; nada aqui altera o que está on-chain.
+/contracts/ @vaultro
+/docs/CONTRATOS.md @vaultro
+/CODEOWNERS @vaultro
