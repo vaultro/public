@@ -56,10 +56,17 @@ export function sanitizeHtml(input: string): string {
   // call DOMParser.parseFromString (itself a TT sink) — that would recurse and
   // throw. Do a conservative string-level cleanup here; the renderer filters
   // the resulting DOM again before creating React elements.
-  let value = input
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<\s*(script|style|iframe|object|embed|svg|math|form|img|video|audio|link|meta)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
-    .replace(/<\s*\/?\s*(script|style|iframe|object|embed|svg|math|form|img|video|audio|link|meta)\b[^>]*>/gi, '');
+  let value = input;
+  // Repeated passes defeat nested payloads such as <scr<script>ipt>. A bounded
+  // loop also satisfies CodeQL's incomplete-multi-character-sanitization query.
+  for (let pass = 0; pass < 5; pass++) {
+    const next = value
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<\s*(script|style|iframe|object|embed|svg|math|form|img|video|audio|link|meta)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+      .replace(/<\s*\/?\s*(script|style|iframe|object|embed|svg|math|form|img|video|audio|link|meta)\b[^>]*>/gi, '');
+    if (next === value) break;
+    value = next;
+  }
 
   value = value.replace(/<a\b([^>]*)>/gi, (_match, attributes: string) => {
     const hrefMatch = attributes.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
