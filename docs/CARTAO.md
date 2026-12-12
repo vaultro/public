@@ -30,6 +30,16 @@ Essas partes são o diferencial operacional e **não** são alteráveis por cont
 - A chave da EOA é importada para o chip no registro; a garantia de que "a chave nunca sai do cartão" vale **após** o provisionamento.
 - Revogar o cartão retira a autorização operacional para **novos** pagamentos; intents já admitidos não são cancelados retroativamente.
 
+### Decisão de produto: mesma EOA
+
+Escolhemos vincular o cartão à **mesma EOA** da wallet Vaultro, em vez de gerar uma chave nova dentro do chip no momento do registro.
+
+Gerar a EOA dentro do chip seria **mais forte do ponto de vista criptográfico**: a chave nasceria no hardware e nunca existiria fora dele. A contrapartida é de produto: o usuário teria uma segunda identidade, precisaria migrar saldo, lidar com outro endereço e com um novo fluxo de recuperação. Isso aumentaria a fricção e o risco de erro para quem só quer pagar por aproximação.
+
+Optamos pela **mesma EOA** para que o cartão seja uma extensão da conta que o usuário já conhece, com o mesmo endereço, o mesmo histórico e a mesma recuperação. É uma decisão de usabilidade e simplicidade, não uma afirmação de que essa opção é criptograficamente superior — a opção "chave gerada no chip" continua sendo tecnicamente mais segura e pode ser adotada no futuro se o produto evoluir.
+
+O que não muda: o PIN e o PUK permanecem no chip, o certificado é verificado contra as âncoras da Keycard, e a Vaultro nunca recebe nem armazena a chave.
+
 ## Hardware para teste
 
 Para testar com a Vaultro, use um **Keycard consumer** (com applet e certificado de fábrica, funciona por NFC). O "Keycard for Developers" vem sem applet/certificado e exige provisionamento próprio — não é plug-and-play.
