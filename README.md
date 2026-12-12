@@ -9,6 +9,7 @@ demais diferenciais) permanece em repositório privado e **não** é publicado a
 ## O que pode ser contribuído
 
 - Código de segurança/privacidade (Argon2id, AES, derivação HD, recovery, import/export).
+- Primitivas do Vaultro Card (`keycard/apdu`, `tlv`, `aes-ccm`, `certificate`, `application-info`) — veja `docs/CARTAO.md`.
 - Guardas de UI (Trusted Types, anti-phishing, idle lock, etc.).
 - Tipos do SDK (`packages/sdk`) e documentação de uso.
 - Novas traduções e idiomas (`packages/i18n`), além da revisão dos textos nos 12 idiomas já incluídos.
@@ -20,7 +21,7 @@ Qualquer código que importe ou implemente:
 
 - `src/engine/**` (gasless, intents, fee calculator, card engines);
 - `frontend-gas-policy`, `smart-gas-learner`, `gasless-fee`, `fee-snapshot`;
-- `packages/crypto/src/keycard/**`;
+- `keycard/client.ts` e `keycard/secure-channel.ts` (provisionamento e canal seguro);
 - `WORKERS/relayer/**` ou lógica de admissão de intents;
 - scripts de deploy, `.env`, `.dev.vars`, chaves ou secrets.
 
