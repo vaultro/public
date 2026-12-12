@@ -1,0 +1,33 @@
+# Vaultro Community
+
+Este repositório contém a camada **aberta** da Vaultro: código de segurança e
+privacidade que pode ser auditado, tipos do SDK e documentação geral.
+
+O núcleo (engines de gasless/intents, política de taxas, protocolo do cartão e
+demais diferenciais) permanece em repositório privado e **não** é publicado aqui.
+
+## O que pode ser contribuído
+
+- Código de segurança/privacidade (Argon2id, AES, derivação HD, recovery, import/export).
+- Guardas de UI (Trusted Types, anti-phishing, idle lock, etc.).
+- Tipos do SDK (`packages/sdk`) e documentação de uso.
+- Correções e melhorias nos módulos presentes neste repositório.
+
+## O que NÃO pode ser contribuído
+
+Qualquer código que importe ou implemente:
+
+- `src/engine/**` (gasless, intents, fee calculator, card engines);
+- `frontend-gas-policy`, `smart-gas-learner`, `gasless-fee`, `fee-snapshot`;
+- `packages/crypto/src/keycard/**`;
+- `WORKERS/relayer/**` ou lógica de admissão de intents;
+- scripts de deploy, `.env`, `.dev.vars`, chaves ou secrets.
+
+O CI deste repositório falha automaticamente se um Pull Request Violar
+alguma dessas regras. A aplicação das mudanças aprovadas no produto é feita
+pela equipe Vaultro no repositório privado.
+
+## Licença
+
+A camada aberta é distribuída sob Apache-2.0. O núcleo privado não é licenciado
+publicamente.
