@@ -39,6 +39,22 @@ auditoria, não compilar este espelho (exceto `contracts/`, que é compilável).
 para `security@vaultro.com.br`, seguindo a política em `SECURITY.md`. Issues
 são para sugestões e correções de código já aberto.
 
+## Apoio ao projeto (opcional)
+
+Se a Vaultro foi útil para você e quiser apoiar o desenvolvimento, envie uma
+doação para o endereço abaixo. Ele é válido em todas as redes EVM suportadas:
+Ethereum, Base, Optimism, Arbitrum, Polygon, BSC e Avalanche.
+
+`0x184b3f4296C98dB52aB00A00aE706e996a057443`
+
+Aceitamos o ativo nativo de cada rede e stablecoins comuns (USDC, USDT, DAI).
+Outros tokens podem chegar, mas não são convertidos nem contabilizados.
+Não há assinatura, contrato nem recompensa associada: a doação é voluntária e
+o produto não depende dela.
+
+Nunca envie seed phrase, chave privada ou PIN para este endereço, e confirme
+o endereço apenas neste README — nunca por mensagem direta.
+
 ## Licença
 
 A camada aberta é distribuída sob Apache-2.0. O núcleo privado não é licenciado
