@@ -13,7 +13,7 @@ falha se o manifesto voltar a pedir permissões amplas.
 | `content_scripts` em `http://*/*` e `https://*/*` | Dois scripts: `content.js` no mundo isolado (ponte com o background) e `injected.js` com `world: "MAIN"` (publica `window.ethereum` e o evento EIP-6963). O content script verifica `isVaultroProviderInstalled()` antes do fallback, evitando dupla injeção. | `all_frames: false`: frames incorporados não recebem o provider. Nenhum segredo do background é exposto ao mundo da página. |
 | `web_accessible_resources` = `injected.js` | Usado apenas como fallback para browsers que ignoram `world: "MAIN"`, com `use_dynamic_url: true` para reduzir fingerprinting. | Nenhum outro recurso da extensão é exposto. O fallback usa `onerror` para não falhar silenciosamente. |
 | `minimum_chrome_version: 120` e `browser_specific_settings.gecko.id` | Pisos de compatibilidade e ID estável para Firefox MV3. O build Firefox troca o manifesto pelo variante sem `world` (`scripts/use-firefox-manifest.ts`). | Não promete suporte a MV2 nem a browsers sem service worker. |
-| `host_permissions` = `https://vaultro.space/*` e `https://*.vaultro.space/*` | Todo tráfego de RPC, preço, histórico, token, download, recovery e update sai pelos workers do domínio Vaultro (`ENV.URLS` em `src/constants/env.ts`). | Não há permissão para explorers, Binance, CoinGecko, 0x/1inch/Paraswap/LI, Infura ou Alchemy: essas URLs são apenas links/ícones ou chamadas feitas dentro dos workers, não pelo contexto da extensão. |
+| `host_permissions` = `https://vaultro.com.br/*` e `https://*.vaultro.com.br/*` | Todo tráfego de RPC, preço, histórico, token, download, recovery e update sai pelos workers do domínio Vaultro (`ENV.URLS` em `src/constants/env.ts`). | Não há permissão para explorers, Binance, CoinGecko, 0x/1inch/Paraswap/LI, Infura ou Alchemy: essas URLs são apenas links/ícones ou chamadas feitas dentro dos workers, não pelo contexto da extensão. |
 | `externally_connectable` | **Removido.** Nenhuma página web se comunica com a extensão por `chrome.runtime.sendMessage`/`connect`; o popup e o content script usam mensageria interna. Remover elimina o canal no qual um site poderia tentar falar direto com o background. | Não abre sessão entre sites e a extensão. |
 
 `unlimitedStorage` foi removido: o volume gravado em `chrome.storage.local` é pequeno
@@ -85,7 +85,7 @@ object-src 'none';
 base-uri 'self';
 form-action 'none';
 frame-ancestors 'none';
-connect-src 'self' https://vaultro.space https://*.vaultro.space;
+connect-src 'self' https://vaultro.com.br https://*.vaultro.com.br;
 img-src 'self' data: https:;
 style-src 'self' 'unsafe-inline';
 font-src 'self' data:;

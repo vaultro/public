@@ -1,0 +1,34 @@
+{
+  "name": "vaultro-contracts",
+  "version": "1.0.0",
+  "description": "Vaultro Wallet Contracts",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat compile && hardhat test --no-compile",
+    "test:storage-layout": "hardhat test test/VaultroStorageLayout.test.ts",
+    "deploy": "hardhat deploy",
+    "deploy:proxy": "tsx deploy-proxy-contratos.ts",
+    "upgrade:proxy": "tsx upgrade-proxy-contrato.ts",
+    "rescue:settler": "tsx rescue-settler-assets.ts"
+  },
+  "devDependencies": {
+    "@types/chai": "^4.3.20",
+    "@nomicfoundation/hardhat-ethers": "^3.0.0",
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@nomicfoundation/hardhat-verify": "^2.0.0",
+    "@openzeppelin/contracts": "5.6.1",
+    "@openzeppelin/contracts-upgradeable": "5.6.1",
+    "@types/node": "^20.0.0",
+    "chai": "^4.5.0",
+    "ethers": "^6.10.0",
+    "hardhat": "2.28.0",
+    "hardhat-deploy": "^0.12.0",
+    "solc": "0.8.39",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "viem": "^2.47.5",
+    "tsx": "^4.19.2"
+  }
+}

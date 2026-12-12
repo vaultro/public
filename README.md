@@ -11,6 +11,7 @@ demais diferenciais) permanece em repositório privado e **não** é publicado a
 - Código de segurança/privacidade (Argon2id, AES, derivação HD, recovery, import/export).
 - Guardas de UI (Trusted Types, anti-phishing, idle lock, etc.).
 - Tipos do SDK (`packages/sdk`) e documentação de uso.
+- Novas traduções e idiomas (`packages/i18n`), além da revisão dos textos nos 12 idiomas já incluídos.
 - Correções e melhorias nos módulos presentes neste repositório.
 
 ## O que NÃO pode ser contribuído

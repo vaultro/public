@@ -27,11 +27,7 @@ export interface PhishingAssessment {
 }
 
 export const DEFAULT_TRUSTED_DOMAINS = [
-  'vaultro.space',
-  'app.vaultro.space',
-  'recovery.vaultro.space',
-  'relayer.vaultro.space',
-  // Both apexes and their official subdomains are equally trusted.
+  // Somente o domínio oficial. domínios antigos não são confiáveis.
   'vaultro.com.br',
   'app.vaultro.com.br',
   'recovery.vaultro.com.br',

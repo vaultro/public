@@ -16,7 +16,7 @@ só são chamados por alvos/seletores allowlisted.
 
 ## Oráculos e dados de preço
 
-- Preço vem de `price.vaultro.space` com fallback entre providers, circuit breaker
+- Preço vem de `price.vaultro.com.br` com fallback entre providers, circuit breaker
   e quórum 2-de-3 no RPC (`RPC_FAILOVER.md`).
 - `getPoolSnapshotUsdAndPools` do jackpot é usado apenas como snapshot analytics
   (`lockedUsdValue`); o payout é calculado em tokens nativos da pool, não em USD.

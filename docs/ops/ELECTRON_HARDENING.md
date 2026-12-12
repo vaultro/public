@@ -1,6 +1,6 @@
 # Electron — conteúdo remoto e ponte nativa (F04)
 
-O aplicativo desktop carrega `https://app.vaultro.space` (a mesma build web) em
+O aplicativo desktop carrega `https://app.vaultro.com.br` (a mesma build web) em
 uma `BrowserWindow`. Isso mantém uma única base de código, mas significa que o
 conteúdo é remoto e precisa de um limite explícito com o processo principal.
 
@@ -13,7 +13,7 @@ usar a ponte recebe `IPC_FORBIDDEN`.
 | Controle | Onde | Efeito |
 | --- | --- | --- |
 | `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`, `webSecurity: true` | `electron/main.cjs` | A página não acessa Node, o preload roda em contexto isolado e o renderer é sandboxed. |
-| `isTrustedIpcEvent` / `handleTrusted` | `electron/ipc-origin.cjs` + `main.cjs` | Todo `ipcMain.handle` valida `event.senderFrame.url` contra `https://app.vaultro.space` antes de responder. |
+| `isTrustedIpcEvent` / `handleTrusted` | `electron/ipc-origin.cjs` + `main.cjs` | Todo `ipcMain.handle` valida `event.senderFrame.url` contra `https://app.vaultro.com.br` antes de responder. |
 | `setPermissionRequestHandler` / `setPermissionCheckHandler` | `main.cjs` | Nenhuma permissão de dispositivo (câmera, microfone, geolocalização, notificações web etc.) é concedida. A única exceção é `clipboard-sanitized-write`, usada para copiar endereços. |
 | `will-attach-webview` | `main.cjs` | Páginas incorporadas não podem criar um webview com privilégios próprios. |
 | `setWindowOpenHandler` e `will-navigate` | `main.cjs` | Só a origem exata do app navega dentro da janela; todo o resto abre no navegador do sistema. |

@@ -15,12 +15,12 @@ const EVM_ADDRESS_REGEX = new RegExp(ADDRESS_RE.source.replace(/^\^|\$$/g, ''), 
 
 /** Hosts accepted in QR/deep-link payloads. Anything else is phishing-prone. */
 const TRUSTED_HTTP_HOSTS = new Set([
-  'vaultro.space',
-  'app.vaultro.space',
-  'www.vaultro.space',
+  'vaultro.com.br',
+  'app.vaultro.com.br',
+  'www.vaultro.com.br',
   // buildPaymentLink() uses ENV.URLS.REGISTRY, so the app's own link must be
   // accepted when pasted back into Pay.
-  'registry.vaultro.space',
+  'registry.vaultro.com.br',
   // vaultro.com.br is equally official; only these exact hosts are trusted.
   'vaultro.com.br',
   'www.vaultro.com.br',

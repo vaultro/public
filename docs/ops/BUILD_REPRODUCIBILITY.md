@@ -17,7 +17,7 @@ algum desses valores mudar sem atualização intencional deste documento e do lo
 
 Atualizações de dependência exigem: revisão de changelog upstream, `contract:test`,
 `contract:test:storage-layout`, novo build e — se o bytecode mudar — nova stack com
-salt novo na Sepolia.
+novo deploy na Sepolia.
 
 ## Paridade de source (D13)
 
@@ -34,5 +34,4 @@ porque o artefato guarda placeholders onde o bytecode deployed contém os valore
 Uso local sem rede/explorer: `pnpm contract:verify:parity:offline`. No CI, o job
 `parity` roda a versão completa com `secrets.ETHERSCAN_API_KEY`.
 
-Resultado da execução local em 23/11/2026: release `vaultro2027jackpot`,
-15 endereços, bytecode/slots/explorer OK.
+Resultado da execução local em 23/11/2026: 15 endereços, bytecode/slots/explorer OK.

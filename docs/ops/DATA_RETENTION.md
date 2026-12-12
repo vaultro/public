@@ -180,7 +180,7 @@ devolve JSON com as 8 tabelas de titular; a exclusão roda as mesmas ordens
 SQL desta seção em um único `db.batch`, e ambas gravam `dsar_export` /
 `dsar_delete` na auditoria encadeada. Nenhuma rota recebe seed, senha ou ZIP.
 
-Canal oficial: `security@vaultro.space` (o alias `privacy@` ainda não existe;
+Canal oficial: `security@vaultro.com.br` (o alias `privacy@` ainda não existe;
 pedidos de privacidade são triados no mesmo canal). Prazo: confirmação em até
 72h e resposta em até 30 dias corridos.
 

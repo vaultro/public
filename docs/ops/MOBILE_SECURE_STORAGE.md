@@ -14,7 +14,7 @@ ciphertext ou metadados não sensíveis.
 | KEK / DEK | `CryptoKey` não exportável em memória/IndexedDB | `AES-KW` / `AES-GCM`, `extractable: false` | Nunca existem como bytes persistidos; o KEK é derivado da senha e zeroizado após uso. |
 | Token de autenticação de notificações | `vaultro_notification_auth_token_v2` | envelope `{version, iv, ciphertext}` | AES-GCM com `CryptoKey` não exportável guardada em IndexedDB; o token legado em claro é removido na gravação. |
 | Senha para desbloqueio biométrico (native) | Keychain (iOS) / Keystore (Android) via `capacitor-native-biometric` | credential do sistema | `NativeBiometric.verifyIdentity` exige biometria do dispositivo antes de `getCredentials`. |
-| Senha para desbloqueio biométrico (web) | credencial WebAuthn + envelope AES-GCM em IndexedDB | `v3` com `mode: local | prf` | `navigator.credentials.get` com `credentialId` e RP fixo (`app.vaultro.space`); quando disponível, a chave é re-encapsulada com o PRF do autenticador e a chave local é apagada. |
+| Senha para desbloqueio biométrico (web) | credencial WebAuthn + envelope AES-GCM em IndexedDB | `v3` com `mode: local | prf` | `navigator.credentials.get` com `credentialId` e RP fixo (`app.vaultro.com.br`); quando disponível, a chave é re-encapsulada com o PRF do autenticador e a chave local é apagada. |
 | Salt Argon2, parâmetros, device id, flags de lock | storage wrapper | metadados | Não são segredos. |
 
 ## Device binding
