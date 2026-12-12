@@ -787,7 +787,7 @@ export const id: Translation = {
     errorIncorrect: 'Kata sandi salah. Coba lagi.',
     forgotPassword: 'Lupa kata sandi?',
     needHelp: 'Butuh bantuan? Hubungi ',
-    support: 'SUPPORT@VAULTRO.SPACE',
+    support: 'SUPPORT@VAULTRO.COM.BR',
   },
   loading: {
     message: 'Memuat...',

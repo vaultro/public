@@ -785,7 +785,7 @@ export const vi: Translation = {
     errorIncorrect: 'Mật khẩu sai. Vui lòng thử lại.',
     forgotPassword: 'Quên mật khẩu?',
     needHelp: 'Cần hỗ trợ? Liên hệ ',
-    support: 'SUPPORT@VAULTRO.SPACE',
+    support: 'SUPPORT@VAULTRO.COM.BR',
   },
   loading: {
     message: 'Đang tải...',

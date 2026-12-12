@@ -2165,7 +2165,7 @@ export const en: Translation = {
     biometricFailed: 'Biometric authentication failed. Enter your password.',
     forgotPassword: 'Forgot password?',
     needHelp: 'Need help? Contact ',
-    support: 'SUPPORT@VAULTRO.SPACE',
+    support: 'SUPPORT@VAULTRO.COM.BR',
   },
   loading: {
     message: 'Loading...',

@@ -783,7 +783,7 @@ export const tr: Translation = {
     errorIncorrect: 'Yanlış şifre. Tekrar deneyin.',
     forgotPassword: 'Şifremi unuttum?',
     needHelp: 'Yardım mı lazım? İletişime geçin: ',
-    support: 'SUPPORT@VAULTRO.SPACE',
+    support: 'SUPPORT@VAULTRO.COM.BR',
   },
   loading: {
     message: 'Yükleniyor...',

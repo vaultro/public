@@ -781,7 +781,7 @@ export const ja: Translation = {
     errorIncorrect: 'パスワードが間違っています。再試行してください。',
     forgotPassword: 'パスワードをお忘れですか？',
     needHelp: 'お手伝いが必要ですか？お問い合わせ：',
-    support: 'SUPPORT@VAULTRO.SPACE',
+    support: 'SUPPORT@VAULTRO.COM.BR',
   },
   loading: {
     message: '読み込み中…',

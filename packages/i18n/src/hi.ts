@@ -784,7 +784,7 @@ export const hi: Translation = {
     errorIncorrect: 'गलत पासवर्ड। कृपया पुनः प्रयास करें।',
     forgotPassword: 'पासवर्ड भूल गए?',
     needHelp: 'मदद चाहिए? संपर्क करें ',
-    support: 'SUPPORT@VAULTRO.SPACE',
+    support: 'SUPPORT@VAULTRO.COM.BR',
   },
   loading: {
     message: 'लोड हो रहा है...',

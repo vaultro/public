@@ -770,7 +770,7 @@ export const es: Translation = {
     "errorIncorrect": "Contraseña incorrecta. Intenta de nuevo.",
     "forgotPassword": "¿Olvidaste la contraseña?",
     "needHelp": "¿Necesitas ayuda? Contacta ",
-    "support": "SUPPORT@VAULTRO.SPACE"
+    "support": "SUPPORT@VAULTRO.COM.BR"
   },
   "loading": {
     "message": "Cargando...",

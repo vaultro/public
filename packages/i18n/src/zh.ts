@@ -772,7 +772,7 @@ export const zh: Translation = {
     errorIncorrect: '密码错误。请重试。',
     forgotPassword: '忘记密码？',
     needHelp: '需要帮助？请联系 ',
-    support: 'SUPPORT@VAULTRO.SPACE',
+    support: 'SUPPORT@VAULTRO.COM.BR',
   },
   loading: {
     message: '加载中...',

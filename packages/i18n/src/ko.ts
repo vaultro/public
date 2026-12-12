@@ -777,7 +777,7 @@ export const ko: Translation = {
     errorIncorrect: '잘못된 비밀번호입니다. 다시 시도해주세요.',
     forgotPassword: '비밀번호를 잊으셨나요?',
     needHelp: '도움이 필요하세요? 문의: ',
-    support: 'SUPPORT@VAULTRO.SPACE',
+    support: 'SUPPORT@VAULTRO.COM.BR',
   },
   loading: {
     message: '로딩 중...',

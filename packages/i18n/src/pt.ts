@@ -776,7 +776,7 @@ export const pt: Translation = {
     "biometricFailed": "Falha na autenticação biométrica. Digite sua senha.",
     "forgotPassword": "Esqueceu a senha?",
     "needHelp": "Precisa de ajuda? Contate ",
-    "support": "SUPPORT@VAULTRO.SPACE"
+    "support": "SUPPORT@VAULTRO.COM.BR"
   },
   "loading": {
     "message": "Carregando...",

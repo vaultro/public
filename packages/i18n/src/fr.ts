@@ -770,7 +770,7 @@ export const fr: Translation = {
     "errorIncorrect": "Mot de passe incorrect. Réessayez.",
     "forgotPassword": "Mot de passe oublié ?",
     "needHelp": "Besoin d'aide ? Contactez ",
-    "support": "SUPPORT@VAULTRO.SPACE"
+    "support": "SUPPORT@VAULTRO.COM.BR"
   },
   "loading": {
     "message": "Chargement...",

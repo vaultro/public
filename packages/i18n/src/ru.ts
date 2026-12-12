@@ -770,7 +770,7 @@ export const ru: Translation = {
     "errorIncorrect": "Неверный пароль. Попробуйте снова.",
     "forgotPassword": "Забыли пароль?",
     "needHelp": "Нужна помощь? Свяжитесь с ",
-    "support": "SUPPORT@VAULTRO.SPACE"
+    "support": "SUPPORT@VAULTRO.COM.BR"
   },
   "loading": {
     "message": "Загрузка...",

@@ -4,11 +4,10 @@
  * Each namespace matches one Worker/OpenAPI document.
  */
 export * as aggregator from './aggregator';
-export * as download from './download';
 export * as history from './history';
 export * as price from './price';
 export * as registry from './registry';
-export * as relayer from './relayer';
-export * as rpc from './rpc';
 export * as status from './status';
 export * as token from './token';
+
+// download, relayer e rpc são internos e não são publicados nesta camada.

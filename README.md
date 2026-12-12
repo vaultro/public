@@ -28,7 +28,10 @@ Qualquer código que importe ou implemente:
 O CI deste repositório falha automaticamente se um Pull Request violar
 alguma dessas regras. A aplicação das mudanças aprovadas no produto é feita
 pela equipe Vaultro no repositório privado. `contracts/` e `docs/CONTRATOS.md`
-têm CODEOWNERS e não são alteráveis por contribuição externa.
+têm CODEOWNERS e não são alteráveis por contribuição externa. A publicação é
+feita pelo mantenedor via `public:sync`; CODEOWNERS vale para Pull Requests.
+Alguns módulos espelhados importam helpers do núcleo privado — o objetivo aqui é
+auditoria, não compilar este espelho (exceto `contracts/`, que é compilável).
 
 ## Reportar vulnerabilidades
 
