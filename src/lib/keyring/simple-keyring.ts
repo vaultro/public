@@ -178,9 +178,9 @@ export class SimpleKeyring {
   /**
    * Assina typed data (EIP-712)
    */
-  async signTypedData(address: string, domain: any, types: any, value: any): Promise<string> {
+  async signTypedData(address: string, domain: any, types: any, value: any, primaryType: string): Promise<string> {
     await this.ensureIsolatedKey(address);
-    return await isolatedKeyManager.signTypedData(address, domain, types, value);
+    return await isolatedKeyManager.signTypedData(address, domain, types, value, primaryType);
   }
 
   /**

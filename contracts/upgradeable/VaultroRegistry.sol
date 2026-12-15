@@ -28,6 +28,8 @@ contract VaultroRegistry is
     bytes32 public constant override SWAP_AGGREGATOR_ROLE = keccak256("VAULTRO_ROLE_SWAP_AGGREGATOR");
     bytes32 public constant override BRIDGE_ROLE = keccak256("VAULTRO_ROLE_BRIDGE");
     bytes32 public constant override RELAYER_ROLE = keccak256("VAULTRO_ROLE_RELAYER");
+    /// @notice Allowlisted ERC-20 tokens reviewed for exact transfers and non-rebasing balances.
+    bytes32 public constant override SETTLEMENT_TOKEN_ROLE = keccak256("VAULTRO_ROLE_SETTLEMENT_TOKEN");
 
     mapping(bytes32 => mapping(address => bool)) private _allowed;
     /// @notice Emergency guardian allowed to pause the registry but never to unpause or change roles.
@@ -135,7 +137,10 @@ contract VaultroRegistry is
 
     function _setRole(bytes32 role, address account, bool allowed) internal {
         if (account == address(0)) revert InvalidAddress();
-        if (role != TARGET_ROLE && role != SWAP_AGGREGATOR_ROLE && role != BRIDGE_ROLE && role != RELAYER_ROLE) {
+        if (
+            role != TARGET_ROLE && role != SWAP_AGGREGATOR_ROLE && role != BRIDGE_ROLE &&
+            role != RELAYER_ROLE && role != SETTLEMENT_TOKEN_ROLE
+        ) {
             revert InvalidRole();
         }
         if (allowed && role != RELAYER_ROLE && account.code.length == 0) revert InvalidAddress();

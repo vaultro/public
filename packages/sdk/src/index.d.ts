@@ -10,4 +10,4 @@ export * as registry from './registry';
 export * as status from './status';
 export * as token from './token';
 
-// download, relayer e rpc são internos e não são publicados nesta camada.
+// download, recovery, relayer e rpc não são publicados nesta camada.

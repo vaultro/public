@@ -1,25 +1,25 @@
 # Contratos Vaultro — Sepolia
 
-**Rede:** Sepolia (chain `11155111`). **Mainnet:** bloqueada — nenhum contrato Vaultro implantado em mainnet.
+**Rede documentada:** Sepolia (chain `11155111`). Este arquivo não declara o estado atual de implantação nas outras redes.
 
 Este documento é gerado automaticamente pelo `public:sync` a partir do registro de deploy privado. A fonte canônica é o código **verificado no explorador**; alterações reais exigem novo deploy/upgrade feito pelos mantenedores.
 
 | Contrato | Proxy | Implementação | Verificação |
 | --- | --- | --- | --- |
-| registry | `0x4947786E55d7E7aeFd987A26fb9CB892f7ac0d30` | `0x9B5220Be226719A06304a8ada544e6dbbFb28d6e` | [explorer](https://sepolia.etherscan.io/address/0x4947786E55d7E7aeFd987A26fb9CB892f7ac0d30#code) |
-| fee | `0xC056cE93D01a49A89674Cce9CC6Ff6Cc0734e7b8` | `0xA55eDD778e985960e7D995a22b1D4e15345EA87C` | [explorer](https://sepolia.etherscan.io/address/0xC056cE93D01a49A89674Cce9CC6Ff6Cc0734e7b8#code) |
-| router | `0x38948e455e8cA792Aab96C90f9a446Dff4cF7398` | `0xB694FB12c6cD27947efb0A9E3D30C712f2A0339E` | [explorer](https://sepolia.etherscan.io/address/0x38948e455e8cA792Aab96C90f9a446Dff4cF7398#code) |
-| recovery | `0x2e9469a191559ea8cC08718c808E36aA7ac23Db5` | `0xE38c5AC21B0EF3E97141176195FD8F6f0584F273` | [explorer](https://sepolia.etherscan.io/address/0x2e9469a191559ea8cC08718c808E36aA7ac23Db5#code) |
-| settler | `0x27a6E3D00441bb74ccD64E55C033A90bBF72d464` | `0xd2541176b814F1159f60466AB733Defe66EF5aC5` | [explorer](https://sepolia.etherscan.io/address/0x27a6E3D00441bb74ccD64E55C033A90bBF72d464#code) |
-| jackpot | `0x86cC73539B4c561A0082c4174DF5dd6E3d2A0184` | `0xe9B8a164e479E0251fe669DcaF985Db294cBa144` | [explorer](https://sepolia.etherscan.io/address/0x86cC73539B4c561A0082c4174DF5dd6E3d2A0184#code) |
+| registry | `0xdAD0CB1e3927b202f8d2321014622108B62F04e3` | `0x20d2dbB5e2174D8a464E36eBFf5579cF303D05ec` | [explorer](https://sepolia.etherscan.io/address/0xdAD0CB1e3927b202f8d2321014622108B62F04e3#code) |
+| fee | `0x61D646bc0032Fe0b7518c9dBc252b2eE89094713` | `0x82357552213868e79D641A18480Ef4FdE51003c5` | [explorer](https://sepolia.etherscan.io/address/0x61D646bc0032Fe0b7518c9dBc252b2eE89094713#code) |
+| router | `0xEf1A2835a5428bbB0565960084A2594DB948c3Fb` | `0x8e9468155710b51C848E0D55F080152Ae9aD8d4C` | [explorer](https://sepolia.etherscan.io/address/0xEf1A2835a5428bbB0565960084A2594DB948c3Fb#code) |
+| recovery | `0x833aF8F4690676dB2E0aeFD6654B4EF29E764b2B` | `0x8E77824a12e26E9967Adcb915988BA91bEaDb5eE` | [explorer](https://sepolia.etherscan.io/address/0x833aF8F4690676dB2E0aeFD6654B4EF29E764b2B#code) |
+| settler | `0xdb7Cf537AAb3fCD418F3B7BEC593e80b7F5F56B7` | `0xa4677F259AE06024DA13b04B95e455a85ea533Dd` | [explorer](https://sepolia.etherscan.io/address/0xdb7Cf537AAb3fCD418F3B7BEC593e80b7F5F56B7#code) |
+| jackpot | `0x656494fAcA5e2D91043703962beb8D3E074CC3C6` | `0x044a47EcE0681E71273ECae2e5ca9634A53234aB` | [explorer](https://sepolia.etherscan.io/address/0x656494fAcA5e2D91043703962beb8D3E074CC3C6#code) |
 
 ## Contratos sem proxy
 
 | Contrato | Endereço | Verificação |
 | --- | --- | --- |
-| permit | `0x33093f89b03d7C85037D61306946Db3555719490` | [explorer](https://sepolia.etherscan.io/address/0x33093f89b03d7C85037D61306946Db3555719490#code) |
-| rebalancer | `0xdAac78e4f2dD96F3051EEfC3a896EAD786e9bFC1` | [explorer](https://sepolia.etherscan.io/address/0xdAac78e4f2dD96F3051EEfC3a896EAD786e9bFC1#code) |
-| delegate | `0xF8bA83b19067a86d1bB6C562fEbF3a2DE17628d7` | [explorer](https://sepolia.etherscan.io/address/0xF8bA83b19067a86d1bB6C562fEbF3a2DE17628d7#code) |
+| permit | `0x9455836697F4DBfFd8F1579004834213D1d6d3a6` | [explorer](https://sepolia.etherscan.io/address/0x9455836697F4DBfFd8F1579004834213D1d6d3a6#code) |
+| rebalancer | `0x849aEc02a9115B6e9FF9a239a9988320c5585460` | [explorer](https://sepolia.etherscan.io/address/0x849aEc02a9115B6e9FF9a239a9988320c5585460#code) |
+| delegate | `0x396cF2c55aDc2103E4bfcbfe76730ebB503C7463` | [explorer](https://sepolia.etherscan.io/address/0x396cF2c55aDc2103E4bfcbfe76730ebB503C7463#code) |
 
 ## Auditoria e compilação
 

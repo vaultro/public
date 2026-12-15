@@ -4,12 +4,13 @@
 
 ## English
 
-This repository contains Vaultro's **open layer**: auditable security and
-privacy code, public SDK types and general documentation.
+This repository contains a curated **open layer** of Vaultro: selected security
+and privacy code, contract sources, translations, UI components, API type
+declarations and general documentation.
 
-The core — gasless/intents engines, fee policy, card provisioning protocol and
-the rest of our differentiators — stays in a private repository and is **not**
-published here.
+It is not the complete Vaultro wallet or a deployable copy of Vaultro's
+production services. Product internals and operational infrastructure remain in
+private repositories and are **not** published here.
 
 ### What you can contribute
 
@@ -17,20 +18,16 @@ published here.
 - Vaultro Card primitives (`keycard/apdu`, `tlv`, `aes-ccm`, `certificate`,
   `application-info`) — see `docs/CARTAO.md`.
 - UI guards (Trusted Types, anti-phishing, idle lock, etc.).
-- SDK types (`packages/sdk`) and usage documentation.
+- Selected API type declarations; this mirror is not a distributable SDK package.
 - New translations and languages (`packages/i18n`), plus reviews of the 12
   languages already included.
 - Fixes and improvements to the modules present in this repository.
 
 ### What you cannot contribute
 
-Any code that imports or implements:
-
-- `src/engine/**` (gasless, intents, fee calculator, card engines);
-- `frontend-gas-policy`, `smart-gas-learner`, `gasless-fee`, `fee-snapshot`;
-- `keycard/client.ts` and `keycard/secure-channel.ts` (provisioning and secure channel);
-- `WORKERS/relayer/**` or intent admission logic;
-- deploy scripts, `.env`, `.dev.vars`, keys or secrets.
+Any code that imports or implements private transaction execution, fee or
+sponsorship policy, card provisioning internals, production service logic,
+administrative routes, deployment tooling, or credentials.
 
 CI fails automatically if a Pull Request violates any of these rules. Approved
 changes are applied to the product by the Vaultro team in the private
@@ -74,8 +71,9 @@ licensed publicly.
 Este repositório contém a camada **aberta** da Vaultro: código de segurança e
 privacidade que pode ser auditado, tipos do SDK e documentação geral.
 
-O núcleo (engines de gasless/intents, política de taxas, protocolo do cartão e
-demais diferenciais) permanece em repositório privado e **não** é publicado aqui.
+Este repositório não é a carteira Vaultro completa nem uma cópia implantável
+dos serviços de produção. Detalhes internos do produto e infraestrutura
+operacional permanecem em repositórios privados e **não** são publicados aqui.
 
 ### O que pode ser contribuído
 
@@ -83,20 +81,17 @@ demais diferenciais) permanece em repositório privado e **não** é publicado a
 - Primitivas do Vaultro Card (`keycard/apdu`, `tlv`, `aes-ccm`, `certificate`,
   `application-info`) — veja `docs/CARTAO.md`.
 - Guardas de UI (Trusted Types, anti-phishing, idle lock, etc.).
-- Tipos do SDK (`packages/sdk`) e documentação de uso.
+- Declarações selecionadas de tipos da API; este espelho não é um pacote SDK distribuível.
 - Novas traduções e idiomas (`packages/i18n`), além da revisão dos textos nos
   12 idiomas já incluídos.
 - Correções e melhorias nos módulos presentes neste repositório.
 
 ### O que NÃO pode ser contribuído
 
-Qualquer código que importe ou implemente:
-
-- `src/engine/**` (gasless, intents, fee calculator, card engines);
-- `frontend-gas-policy`, `smart-gas-learner`, `gasless-fee`, `fee-snapshot`;
-- `keycard/client.ts` e `keycard/secure-channel.ts` (provisionamento e canal seguro);
-- `WORKERS/relayer/**` ou lógica de admissão de intents;
-- scripts de deploy, `.env`, `.dev.vars`, chaves ou secrets.
+Qualquer código que importe ou implemente lógica privada de execução de
+transações, política de taxas ou patrocínio, detalhes internos de provisionamento
+do cartão, serviços de produção, rotas administrativas, ferramentas de deploy
+ou credenciais.
 
 O CI deste repositório falha automaticamente se um Pull Request violar alguma
 dessas regras. A aplicação das mudanças aprovadas no produto é feita pela equipe

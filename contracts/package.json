@@ -1,15 +1,9 @@
 {
-  "name": "vaultro-contracts",
+  "name": "vaultro-contracts-audit",
   "version": "1.0.0",
   "description": "Vaultro Wallet Contracts",
   "scripts": {
-    "compile": "hardhat compile",
-    "test": "hardhat compile && hardhat test --no-compile",
-    "test:storage-layout": "hardhat test test/VaultroStorageLayout.test.ts",
-    "deploy": "hardhat deploy",
-    "deploy:proxy": "tsx deploy-proxy-contratos.ts",
-    "upgrade:proxy": "tsx upgrade-proxy-contrato.ts",
-    "rescue:settler": "tsx rescue-settler-assets.ts"
+    "compile": "hardhat compile"
   },
   "devDependencies": {
     "@types/chai": "^4.3.20",
@@ -30,5 +24,16 @@
     "dotenv": "^17.2.3",
     "viem": "^2.47.5",
     "tsx": "^4.19.2"
-  }
+  },
+  "pnpm": {
+    "overrides": {
+      "axios": ">=1.20.0",
+      "adm-zip": "0.6.1",
+      "bn.js@4": "4.12.3",
+      "lodash": "4.18.1",
+      "tmp": "0.2.7",
+      "ws@8": "8.23.0"
+    }
+  },
+  "private": true
 }

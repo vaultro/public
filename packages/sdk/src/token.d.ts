@@ -822,7 +822,6 @@ export interface operations {
                         name: string;
                         decimals: number;
                         logoURI?: string | null;
-                        verified?: boolean | string | number;
                     }[];
                 };
             };

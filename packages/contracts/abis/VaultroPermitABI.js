@@ -58,6 +58,22 @@ export const VaultroPermitABI = [
     "type": "error"
   },
   {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "expected",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "received",
+        "type": "uint256"
+      }
+    ],
+    "name": "UnsupportedTokenTransfer",
+    "type": "error"
+  },
+  {
     "anonymous": false,
     "inputs": [
       {

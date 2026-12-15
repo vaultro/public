@@ -14,6 +14,29 @@ const signMessagePayloadSchema = z.object({
   message: z.string().min(1),
 });
 
+export function resolveTypedDataPrimaryType(types: Record<string, unknown>, requested?: string): string {
+  const candidates = Object.keys(types).filter((name) => name !== 'EIP712Domain');
+  const referenced = new Set<string>();
+  for (const [owner, definition] of Object.entries(types)) {
+    if (owner === 'EIP712Domain' || !Array.isArray(definition)) continue;
+    for (const field of definition) {
+      if (typeof field !== 'object' || field === null || !('type' in field)) continue;
+      const type = (field as { type?: unknown }).type;
+      if (typeof type !== 'string') continue;
+      const referencedType = type.replace(/\[[^\]]*\]/g, '');
+      if (candidates.includes(referencedType)) referenced.add(referencedType);
+    }
+  }
+
+  const roots = candidates.filter((candidate) => !referenced.has(candidate));
+  if (requested) {
+    if (!roots.includes(requested)) throw new Error('invalid_typed_data_primary_type');
+    return requested;
+  }
+  if (roots.length !== 1) throw new Error('ambiguous_typed_data_primary_type');
+  return roots[0]!;
+}
+
 const signTypedDataPayloadSchema = z.object({
   kind: z.literal('signTypedData'),
   address: evmAddressSchema,
@@ -23,7 +46,23 @@ const signTypedDataPayloadSchema = z.object({
     primaryType: z.string().optional(),
     message: z.record(z.string(), z.unknown()).optional(),
   }),
-});
+}).superRefine(({ typedData }, ctx) => {
+  try {
+    resolveTypedDataPrimaryType(typedData.types, typedData.primaryType);
+  } catch (error) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: error instanceof Error ? error.message : 'invalid_typed_data_primary_type',
+      path: ['typedData', 'primaryType'],
+    });
+  }
+}).transform((payload) => ({
+  ...payload,
+  typedData: {
+    ...payload.typedData,
+    primaryType: resolveTypedDataPrimaryType(payload.typedData.types, payload.typedData.primaryType),
+  },
+}));
 
 const signTransactionPayloadSchema = z
   .object({

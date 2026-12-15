@@ -73,7 +73,7 @@ contract VaultroSettler is
 
     /// @notice EIP-712 type hash for settlement intents.
     bytes32 public constant INTENT_TYPEHASH = keccak256(
-        "Intent(address user,address target,bytes data,uint256 value,uint256 amount,uint256 intentId,uint256 epoch,uint256 deadline,address token,address feeToken,uint256 serviceFee,uint256 gasFee,uint256 minAmountOut,uint256 feeType,bool isGasless)"
+        "Intent(address user,address target,bytes data,uint256 value,uint256 amount,uint256 intentId,uint256 epoch,uint256 deadline,address token,address feeToken,uint256 serviceFee,uint256 gasFee,uint256 feeType,bool isGasless)"
     );
 
     /// @notice EIP-712 type hash for passport activation.
@@ -131,6 +131,14 @@ contract VaultroSettler is
     error InvalidEpoch();
     /// @notice Thrown when native transfer operation fails.
     error NativeTransferFailed();
+    /// @notice Thrown when a token is not explicitly approved for exact-transfer settlement.
+    /// @param token ERC-20 token that is not supported by the current settlement policy.
+    error UnsupportedSettlementToken(address token);
+    /// @notice Thrown when an ERC-20 transfer does not credit the exact nominal amount.
+    /// @param token Token whose transfer was inexact.
+    /// @param expected Expected token amount.
+    /// @param received Actual amount credited to the recipient.
+    error UnsupportedTokenTransfer(address token, uint256 expected, uint256 received);
 
     /**
      * @notice Restricts calls to the configured recovery contract.
@@ -436,6 +444,8 @@ contract VaultroSettler is
 
         if (intent.amount == 0 && intent.serviceFee == 0 && intent.gasFee == 0) revert InvalidAmount();
 
+        if (intent.token != address(0) && intent.amount > 0) _requireSupportedSettlementToken(intent.token);
+
         // 1. Calculate required native envelope for the transaction.
         uint256 requiredNative = intent.value;
         uint256 sumTokenFees = intent.serviceFee;
@@ -443,6 +453,10 @@ contract VaultroSettler is
         // In gasless mode, gasFee is paid in feeToken. If feeToken is native, gasFee is native.
         if (isGasless || intent.feeToken == address(0)) {
             sumTokenFees += intent.gasFee;
+        }
+
+        if (sumTokenFees > 0 && intent.feeToken != address(0)) {
+            _requireSupportedSettlementToken(intent.feeToken);
         }
 
         if (intent.feeToken == address(0)) {
@@ -553,9 +567,29 @@ contract VaultroSettler is
             return;
         }
 
+        uint256 feeBalanceBefore = IERC20(token).balanceOf(address(vaultroFee));
         IERC20(token).safeTransfer(address(vaultroFee), amount);
+        uint256 received = IERC20(token).balanceOf(address(vaultroFee)) - feeBalanceBefore;
+        if (received != amount) revert UnsupportedTokenTransfer(token, amount, received);
         vaultroFee.notifyDeposit(feeType, token, amount);
         emit FeeProcessed(token, amount, feeType, false);
+    }
+
+    /**
+     * @notice Requires token governance to explicitly allow the token for settlement.
+     * @dev Registry membership is the protocol's review gate for exact-transfer,
+     *      non-rebasing assets. Runtime delta checks provide an additional defense
+     *      against fee-on-transfer behavior but cannot identify every rebase model.
+     * @param token ERC-20 token to validate.
+     */
+    function _requireSupportedSettlementToken(address token) internal view {
+        IVaultroRegistry registry = vaultroRegistry;
+        if (
+            address(registry) == address(0) ||
+            !registry.isAllowed(registry.SETTLEMENT_TOKEN_ROLE(), token)
+        ) {
+            revert UnsupportedSettlementToken(token);
+        }
     }
 
     /**
@@ -607,7 +641,6 @@ contract VaultroSettler is
                 intent.feeToken,
                 intent.serviceFee,
                 intent.gasFee,
-                intent.minAmountOut,
                 intent.feeType,
                 isGasless
             )

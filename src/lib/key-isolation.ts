@@ -141,8 +141,10 @@ export class IsolatedKeyManager {
     return signature;
   }
 
-  async signTypedData(address: string, domain: any, types: any, value: any): Promise<string> {
-    const primaryType = Object.keys(types || {}).find((key) => key !== 'EIP712Domain') || 'Permit';
+  async signTypedData(address: string, domain: any, types: any, value: any, primaryType: string): Promise<string> {
+    if (!primaryType || !Object.prototype.hasOwnProperty.call(types || {}, primaryType) || primaryType === 'EIP712Domain') {
+      throw new Error('invalid_typed_data_primary_type');
+    }
 
     const signature = await this.withPrivateKey(address, (account) =>
       account.signTypedData({

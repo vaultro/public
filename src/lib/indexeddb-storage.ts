@@ -64,6 +64,39 @@ class IndexedDBStorage {
     });
   }
 
+  /**
+   * Atomically reads and replaces one value inside a single IndexedDB
+   * read-write transaction. The updater must be synchronous so the browser
+   * keeps the transaction active across tabs/windows.
+   */
+  async updateItem<T, R>(
+    key: string,
+    updater: (current: unknown) => { value: T; result: R },
+  ): Promise<R> {
+    const db = await this.getDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(this.storeName, 'readwrite');
+      const store = transaction.objectStore(this.storeName);
+      const request = store.get(key);
+      let resultValue: R;
+
+      request.onsuccess = () => {
+        try {
+          const update = updater(request.result);
+          resultValue = update.result;
+          store.put(update.value, key);
+        } catch (error) {
+          transaction.abort();
+          reject(error);
+        }
+      };
+      request.onerror = () => reject(request.error);
+      transaction.oncomplete = () => resolve(resultValue);
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB transaction aborted'));
+    });
+  }
+
   async removeItem(key: string): Promise<void> {
     const db = await this.getDB();
     return new Promise((resolve, reject) => {

@@ -141,7 +141,9 @@ export function verifyNoSyncStorage(): void {
   // defined. Keep the policy active without throwing in that context.
   if (typeof chrome === 'undefined' || !chrome.storage) return;
   if ((chrome.storage as any).sync) {
-    logger.warn('chrome.storage.sync exists - ensuring it is not used');
+    // Expected in Chromium: the API exists but must never be used. Keep this at
+    // debug level so production consoles stay clean; enforcement below is unchanged.
+    logger.debug('chrome.storage.sync exists - ensuring it is not used');
 
     // Override sync to throw errors if accidentally called
     (chrome.storage as any).sync.set = () => {

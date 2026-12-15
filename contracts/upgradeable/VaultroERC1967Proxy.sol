@@ -318,7 +318,7 @@ contract VaultroERC1967Proxy is ERC1967Proxy {
      * @param data Encoded migration or reinitializer calldata (may be empty).
      */
     function scheduleUpgrade(address newImplementation, bytes calldata data) external onlyProxyAdmin {
-        if (newImplementation == address(0) || newImplementation == address(this)) revert InvalidImplementation();
+        _validateImplementationAddress(newImplementation);
 
         uint256 executeAfter = block.timestamp + _getUpgradeDelay();
         bytes32 dataHash = keccak256(data);
@@ -362,6 +362,7 @@ contract VaultroERC1967Proxy is ERC1967Proxy {
      */
     function upgradeTo(address newImplementation) external onlyProxyAdmin {
         _requireImmediateUpgradeAllowed();
+        _validateImplementationAddress(newImplementation);
         ERC1967Utils.upgradeToAndCall(newImplementation, "");
         emit ImmediateUpgradeExecuted(newImplementation);
     }
@@ -373,8 +374,13 @@ contract VaultroERC1967Proxy is ERC1967Proxy {
     /// @param data Encoded migration or reinitializer calldata.
     function upgradeToAndCall(address newImplementation, bytes calldata data) external payable onlyProxyAdmin {
         _requireImmediateUpgradeAllowed();
+        _validateImplementationAddress(newImplementation);
         ERC1967Utils.upgradeToAndCall(newImplementation, data);
         emit ImmediateUpgradeExecuted(newImplementation);
+    }
+
+    function _validateImplementationAddress(address newImplementation) private view {
+        if (newImplementation == address(0) || newImplementation == address(this)) revert InvalidImplementation();
     }
 
     function _getPendingUpgradeImpl() internal view returns (address implementation) {

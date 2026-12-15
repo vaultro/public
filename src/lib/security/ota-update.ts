@@ -7,26 +7,29 @@
  * valid signature, with the wrong channel or with a malformed hash is rejected.
  */
 
-export const OTA_UPDATE_CHANNEL = 'stable';
+import { OTA_UPDATE_CHANNEL, buildOtaRollbackPayload, buildOtaSignedPayload } from '@vaultro/domain/constants/ota-signing';
+import { compareVersions } from '@/lib/version-compare';
+
 export const OTA_SIGNATURE_ALGORITHM = 'ES256-P256-SHA256';
 
 export interface OtaUpdateCandidate {
   version?: unknown;
+  sequence?: unknown;
   url?: unknown;
   sha256?: unknown;
   channel?: unknown;
   signature?: unknown;
+  rollbackFromVersion?: unknown;
+  rollbackSignature?: unknown;
   up_to_date?: unknown;
 }
 
 export interface VerifiedOtaUpdate {
   version: string;
+  sequence: string;
   url: string;
   sha256: string;
-}
-
-export function buildOtaSignedPayload(input: { version: string; sha256: string; channel: string }): string {
-  return `vaultro-ota:v1\n${input.channel}\n${input.version}\n${input.sha256.toLowerCase()}`;
+  rollbackFromVersion?: string;
 }
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
@@ -87,16 +90,21 @@ export async function verifyOtaUpdate(
   candidate: OtaUpdateCandidate,
   currentVersion: string,
   publicKeyBase64: string,
+  trustedSequence = '0',
 ): Promise<VerifiedOtaUpdate | null> {
   if (candidate.up_to_date === true) return null;
 
   const version = typeof candidate.version === 'string' ? candidate.version.trim() : '';
+  const sequence = typeof candidate.sequence === 'string' ? candidate.sequence.trim() : '';
   const url = typeof candidate.url === 'string' ? candidate.url.trim() : '';
   const sha256 = typeof candidate.sha256 === 'string' ? candidate.sha256.trim().toLowerCase() : '';
   const channel = typeof candidate.channel === 'string' ? candidate.channel.trim() : '';
   const signature = typeof candidate.signature === 'string' ? candidate.signature.trim() : '';
+  const rollbackFromVersion = typeof candidate.rollbackFromVersion === 'string' ? candidate.rollbackFromVersion.trim() : '';
+  const rollbackSignature = typeof candidate.rollbackSignature === 'string' ? candidate.rollbackSignature.trim() : '';
 
-  if (!version || !url || !sha256 || !signature) throw new Error('OTA_UPDATE_INCOMPLETE');
+  if (!version || !sequence || !url || !sha256 || !signature) throw new Error('OTA_UPDATE_INCOMPLETE');
+  if (!/^[1-9][0-9]{0,38}$/.test(sequence)) throw new Error('OTA_UPDATE_BAD_SEQUENCE');
   if (version === currentVersion) return null;
   if (channel !== OTA_UPDATE_CHANNEL) throw new Error('OTA_UPDATE_CHANNEL_MISMATCH');
   if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error('OTA_UPDATE_BAD_HASH');
@@ -104,11 +112,30 @@ export async function verifyOtaUpdate(
   if (!/^[A-Za-z0-9._-]+$/.test(version)) throw new Error('OTA_UPDATE_BAD_VERSION');
 
   const valid = await verifyOtaSignature({
-    payload: buildOtaSignedPayload({ version, sha256, channel }),
+    payload: buildOtaSignedPayload({ version, sha256, channel, sequence }),
     signatureBase64: signature,
     publicKeyBase64,
   });
   if (!valid) throw new Error('OTA_UPDATE_BAD_SIGNATURE');
 
-  return { version, url, sha256 };
+  const sequenceNumber = BigInt(sequence);
+  if (sequenceNumber <= BigInt(trustedSequence)) throw new Error('OTA_UPDATE_SEQUENCE_REPLAY');
+  const isDowngrade = compareVersions(version, currentVersion) < 0;
+  if (isDowngrade && (!rollbackFromVersion || rollbackFromVersion !== currentVersion || !rollbackSignature)) {
+    throw new Error('OTA_UPDATE_DOWNGRADE_REJECTED');
+  }
+
+  if (rollbackFromVersion || rollbackSignature) {
+    if (!rollbackFromVersion || !rollbackSignature || !/^[A-Za-z0-9._-]+$/.test(rollbackFromVersion)) {
+      throw new Error('OTA_UPDATE_BAD_ROLLBACK_AUTHORIZATION');
+    }
+    const rollbackValid = await verifyOtaSignature({
+      payload: buildOtaRollbackPayload({ version, sha256, channel, sequence, fromVersion: rollbackFromVersion }),
+      signatureBase64: rollbackSignature,
+      publicKeyBase64,
+    });
+    if (!rollbackValid) throw new Error('OTA_UPDATE_BAD_ROLLBACK_AUTHORIZATION');
+  }
+
+  return { version, sequence, url, sha256, ...(rollbackFromVersion ? { rollbackFromVersion } : {}) };
 }

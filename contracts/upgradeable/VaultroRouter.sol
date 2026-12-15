@@ -66,6 +66,8 @@ contract VaultroRouter is
     error InsufficientOutput(uint256 amountOut, uint256 minAmountOut);
     /// @notice Thrown when a multicall subcall fails without revert data.
     error RouterCallFailed();
+    /// @notice Thrown when a product gateway receives no inner calls.
+    error EmptyBatch();
     /// @notice Thrown when the caller is not authorized for the operation.
     error Unauthorized();
     /// @notice Thrown when an unrecognized product selector is supplied.
@@ -132,6 +134,7 @@ contract VaultroRouter is
     }
 
     function _multicall(address user, bytes[] calldata data) internal returns (bytes[] memory results) {
+        if (data.length == 0) revert EmptyBatch();
         if (user == address(0)) revert InvalidAddress();
         if (vaultroSettler == address(0) || user != IVaultroSettler(vaultroSettler).activeIntentUser()) {
             revert Unauthorized();

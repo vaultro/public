@@ -86,7 +86,9 @@ function isSafeScriptUrl(value: string): boolean {
       url.protocol === 'blob:' ||
       url.protocol === 'chrome-extension:' ||
       url.protocol === 'moz-extension:' ||
-      url.protocol === 'capacitor:'
+      url.protocol === 'capacitor:' ||
+      // Electron serves the signed local bundle from this private scheme.
+      url.protocol === 'app:'
     );
   } catch {
     return false;

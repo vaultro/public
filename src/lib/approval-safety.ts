@@ -15,7 +15,10 @@ export function classifyApproval(amount: bigint | string): ApprovalRisk {
   const value = typeof amount === 'bigint' ? amount : BigInt(amount || 0);
   if (value === 0n) return 'none';
   if (value === MAX_UINT256) return 'infinite';
-  if (value > MAX_FINITE_APPROVAL) return 'large';
+  // The application guard caps approvals at 2^255, but that amount is still
+  // economically unbounded for any realistic ERC-20 supply. Keep the signed
+  // value unchanged; only classify it with a warning that reflects its risk.
+  if (value >= MAX_FINITE_APPROVAL) return 'large';
   return 'bounded';
 }
 
