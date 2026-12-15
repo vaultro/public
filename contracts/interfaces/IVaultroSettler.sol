@@ -41,8 +41,6 @@ interface IVaultroSettler {
         uint256 serviceFee; // Fee for the product service (Swap, etc)
         /// @notice Gas fee component (native markup or token gasless fee).
         uint256 gasFee;     // Fee for the network gas (Markup or Gasless)
-        /// @notice Minimum output for fee conversion safety.
-        uint256 minAmountOut; // Slippage protection for Fee Swap
         /// @notice Fee type enum serialized as uint256.
         uint256 feeType;   // Enum mapped to uint256
         /// @notice User EIP-712 signature over this intent.

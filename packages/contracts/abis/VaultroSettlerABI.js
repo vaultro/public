@@ -178,6 +178,38 @@ export const VaultroSettlerABI = [
     "type": "error"
   },
   {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "token",
+        "type": "address"
+      }
+    ],
+    "name": "UnsupportedSettlementToken",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "token",
+        "type": "address"
+      },
+      {
+        "internalType": "uint256",
+        "name": "expected",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "received",
+        "type": "uint256"
+      }
+    ],
+    "name": "UnsupportedTokenTransfer",
+    "type": "error"
+  },
+  {
     "anonymous": false,
     "inputs": [],
     "name": "EIP712DomainChanged",
@@ -1329,11 +1361,6 @@ export const VaultroSettlerABI = [
           },
           {
             "internalType": "uint256",
-            "name": "minAmountOut",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
             "name": "feeType",
             "type": "uint256"
           },
@@ -1523,11 +1550,6 @@ export const VaultroSettlerABI = [
           },
           {
             "internalType": "uint256",
-            "name": "minAmountOut",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
             "name": "feeType",
             "type": "uint256"
           },
@@ -1693,11 +1715,6 @@ export const VaultroSettlerABI = [
           {
             "internalType": "uint256",
             "name": "gasFee",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "minAmountOut",
             "type": "uint256"
           },
           {
@@ -1884,11 +1901,6 @@ export const VaultroSettlerABI = [
           },
           {
             "internalType": "uint256",
-            "name": "minAmountOut",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
             "name": "feeType",
             "type": "uint256"
           },
@@ -2067,11 +2079,6 @@ export const VaultroSettlerABI = [
           {
             "internalType": "uint256",
             "name": "gasFee",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "minAmountOut",
             "type": "uint256"
           },
           {
@@ -2273,11 +2280,6 @@ export const VaultroSettlerABI = [
           },
           {
             "internalType": "uint256",
-            "name": "minAmountOut",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
             "name": "feeType",
             "type": "uint256"
           },
@@ -2443,11 +2445,6 @@ export const VaultroSettlerABI = [
           {
             "internalType": "uint256",
             "name": "gasFee",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "minAmountOut",
             "type": "uint256"
           },
           {
@@ -2634,11 +2631,6 @@ export const VaultroSettlerABI = [
           },
           {
             "internalType": "uint256",
-            "name": "minAmountOut",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
             "name": "feeType",
             "type": "uint256"
           },
@@ -2804,11 +2796,6 @@ export const VaultroSettlerABI = [
           {
             "internalType": "uint256",
             "name": "gasFee",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "minAmountOut",
             "type": "uint256"
           },
           {
@@ -3021,11 +3008,6 @@ export const VaultroSettlerABI = [
           },
           {
             "internalType": "uint256",
-            "name": "minAmountOut",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
             "name": "feeType",
             "type": "uint256"
           },
@@ -3191,11 +3173,6 @@ export const VaultroSettlerABI = [
           {
             "internalType": "uint256",
             "name": "gasFee",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "minAmountOut",
             "type": "uint256"
           },
           {
@@ -3369,11 +3346,6 @@ export const VaultroSettlerABI = [
           },
           {
             "internalType": "uint256",
-            "name": "minAmountOut",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
             "name": "feeType",
             "type": "uint256"
           },
@@ -3539,11 +3511,6 @@ export const VaultroSettlerABI = [
           {
             "internalType": "uint256",
             "name": "gasFee",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "minAmountOut",
             "type": "uint256"
           },
           {

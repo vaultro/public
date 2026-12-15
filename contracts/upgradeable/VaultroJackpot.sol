@@ -7,13 +7,14 @@ import "@openzeppelin/contracts-upgradeable/access/Ownable2StepUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
 import "@openzeppelin/contracts-upgradeable/utils/PausableUpgradeable.sol";
 import "@openzeppelin/contracts/utils/ReentrancyGuardTransient.sol";
+import "../libraries/VaultroJackpotMathLib.sol";
 import "../interfaces/IVaultroJackpot.sol";
 import "../interfaces/IVaultroSettler.sol";
 
 /**
  * @title VaultroJackpot
  * @author Vaultro Labs
- * @notice Jackpot implementation preserving Vaultro's public product ABI behind a proxy.
+ * @notice Jackpot implementation with bounded, permissionless draw settlement behind a proxy.
  */
 contract VaultroJackpot is
     Initializable,
@@ -28,6 +29,12 @@ contract VaultroJackpot is
     uint256 public constant DRAW_FINALIZE_MAX_DELAY_BLOCKS = 256;
     /// @notice Number of consecutive future blocks mixed into the draw seed.
     uint8 public constant DRAW_ENTROPY_BLOCKS = 8;
+    /// @notice Maximum tickets scored by one settlement call.
+    uint256 public constant MAX_DRAW_BATCH_SIZE = 32;
+    /// @notice Maximum pool tokens accounted for by one finalization call.
+    uint256 public constant MAX_FINALIZE_TOKEN_BATCH_SIZE = 16;
+    /// @notice Maximum entries returned by one paginated view.
+    uint256 public constant MAX_VIEW_PAGE_SIZE = 100;
 
     uint256 public currentRoundId;
     mapping(uint256 => RoundInfo) public rounds;
@@ -43,34 +50,33 @@ contract VaultroJackpot is
     mapping(address => bool) private _acceptedPaymentToken;
     address[] private _acceptedPaymentTokensList;
     mapping(address => bool) private _acceptedPaymentTokenListed;
+    mapping(address => uint256) private _acceptedPaymentTokenIndexPlusOne;
     address[] public supportedTokens;
     mapping(address => bool) private _isTokenRegistered;
+    mapping(address => uint256) private _supportedTokenIndexPlusOne;
     mapping(uint256 => mapping(address => RoundTokenStats)) private _roundTokenStats;
     mapping(uint256 => address[]) private _roundTokens;
     mapping(uint256 => mapping(address => bool)) private _roundTokenRecorded;
     mapping(uint256 => uint8[]) public winningNumbers;
-    mapping(uint256 => mapping(address => uint8[][])) private _userTickets;
     mapping(uint256 => Ticket[]) private _roundTickets;
+    mapping(uint256 => mapping(address => uint256[])) private _userTicketIndexes;
     address public vaultroExecutor;
-    mapping(uint256 => mapping(address => mapping(address => uint256))) public claimable;
+    mapping(uint256 => mapping(address => IVaultroJackpot.WinnerQuotas)) internal _winnerQuotas;
+    mapping(uint256 => IVaultroJackpot.DrawProgress) internal _drawProgress;
+    mapping(uint256 => mapping(address => mapping(address => bool))) private _prizeClaimed;
+    mapping(uint256 => mapping(address => uint256)) private _ticketSalesByToken;
+    mapping(uint256 => mapping(address => mapping(address => uint256))) private _userRefundAmounts;
+    mapping(uint256 => mapping(address => mapping(address => bool))) private _refundClaimed;
+    mapping(uint256 => mapping(address => bool)) private _refundTokenProcessed;
+    mapping(uint256 => mapping(address => address[])) private _userRefundTokens;
+    mapping(uint256 => mapping(address => mapping(address => bool))) private _userRefundTokenListed;
     mapping(address => uint256) public claimableReserve;
+    mapping(address => uint256) public refundReserve;
     mapping(address => uint256) public minTicketAmount;
     /// @notice Draw salt published by `PauseDraw` at commit time and reused by `DrawPay`.
     bytes32 public drawSalt;
     /// @notice Emergency guardian allowed to pause jackpot operations but never to unpause or move funds.
     address public guardian;
-
-    /// @notice Aggregated per-winner quota buckets used during round settlement.
-    struct WinnerBuckets {
-        address[] winners;
-        uint256[] quotasMatch6;
-        uint256[] quotasMatch5;
-        uint256[] quotasMatch4;
-        uint256 uniqueCount;
-        uint256 count6;
-        uint256 count5;
-        uint256 count4;
-    }
 
     /// @notice Reverts when the caller is not authorized for the requested operation.
     error Unauthorized();
@@ -118,8 +124,16 @@ contract VaultroJackpot is
     error InsufficientPoolBacking();
     /// @notice Reverts when a ticket payment is below the configured minimum.
     error BelowMinimumTicketAmount();
+    /// @notice Reverts when a product gateway receives no inner calls.
+    error EmptyBatch();
     /// @notice Reverts when the caller has no claimable prize for the round and token.
     error NoClaimablePrize();
+    /// @notice Reverts when a requested processing or view page size is invalid.
+    error InvalidPageSize();
+    /// @notice Reverts when a draw has not generated winning numbers yet.
+    error DrawNotReady();
+    /// @notice Reverts when another draw is already waiting for processing or finalization.
+    error DrawProcessingPending();
 
     modifier onlySettler() {
         if (msg.sender != vaultroSettler) revert OnlySettler();
@@ -248,6 +262,18 @@ contract VaultroJackpot is
         if (enabled && !_acceptedPaymentTokenListed[token]) {
             _acceptedPaymentTokenListed[token] = true;
             _acceptedPaymentTokensList.push(token);
+            _acceptedPaymentTokenIndexPlusOne[token] = _acceptedPaymentTokensList.length;
+        } else if (!enabled && _acceptedPaymentTokenListed[token]) {
+            uint256 index = _acceptedPaymentTokenIndexPlusOne[token] - 1;
+            uint256 lastIndex = _acceptedPaymentTokensList.length - 1;
+            if (index != lastIndex) {
+                address lastToken = _acceptedPaymentTokensList[lastIndex];
+                _acceptedPaymentTokensList[index] = lastToken;
+                _acceptedPaymentTokenIndexPlusOne[lastToken] = index + 1;
+            }
+            _acceptedPaymentTokensList.pop();
+            delete _acceptedPaymentTokenIndexPlusOne[token];
+            _acceptedPaymentTokenListed[token] = false;
         }
         emit AcceptedPaymentTokenUpdated(token, enabled);
     }
@@ -256,7 +282,29 @@ contract VaultroJackpot is
         if (!_isTokenRegistered[token]) {
             _isTokenRegistered[token] = true;
             supportedTokens.push(token);
+            _supportedTokenIndexPlusOne[token] = supportedTokens.length;
         }
+    }
+
+    /**
+     * @dev Removes a zero-balance token from the active set using swap-and-pop.
+     *      Round history is retained separately in `_roundTokens`.
+     * @param token Token whose live pool balance is zero.
+     */
+    function _unregisterSupportedToken(address token) internal {
+        uint256 indexPlusOne = _supportedTokenIndexPlusOne[token];
+        if (indexPlusOne == 0) return;
+
+        uint256 index = indexPlusOne - 1;
+        uint256 lastIndex = supportedTokens.length - 1;
+        if (index != lastIndex) {
+            address lastToken = supportedTokens[lastIndex];
+            supportedTokens[index] = lastToken;
+            _supportedTokenIndexPlusOne[lastToken] = index + 1;
+        }
+        supportedTokens.pop();
+        delete _supportedTokenIndexPlusOne[token];
+        _isTokenRegistered[token] = false;
     }
 
     /**
@@ -278,6 +326,7 @@ contract VaultroJackpot is
      * @return results Return payload list for each inner call.
      */
     function _multicall(address user, bytes[] calldata data) internal returns (bytes[] memory results) {
+        if (data.length == 0) revert EmptyBatch();
         if (user == address(0) || user != IVaultroSettler(vaultroSettler).activeIntentUser()) revert Unauthorized();
         results = new bytes[](data.length);
         _activeUser = user;
@@ -324,7 +373,7 @@ contract VaultroJackpot is
         _registerSupportedToken(address(0));
         emit PoolDeposited(address(0), msg.value);
 
-        _registerTicket(player, numbers);
+        _registerTicket(player, numbers, address(0), msg.value);
         emit TicketPurchased(player, currentRoundId, numbers);
     }
 
@@ -355,7 +404,7 @@ contract VaultroJackpot is
         poolToken[token] = newPool;
         emit PoolDeposited(token, amount);
 
-        _registerTicket(player, numbers);
+        _registerTicket(player, numbers, token, amount);
         emit TicketPurchased(player, currentRoundId, numbers);
     }
 
@@ -363,6 +412,7 @@ contract VaultroJackpot is
      * @notice Adds native sponsorship value to the jackpot pool.
      */
     function sponsorPoolNative() external payable override nonReentrant whenNotPaused {
+        if (isRoundLocked) revert RoundLocked();
         if (_activeUser != address(0)) revert Unauthorized();
         if (msg.value == 0) revert InvalidState();
         poolNative += msg.value;
@@ -376,11 +426,15 @@ contract VaultroJackpot is
      * @param amount Sponsored token amount.
      */
     function sponsorPoolERC20(address token, uint256 amount) external override nonReentrant whenNotPaused {
+        if (isRoundLocked) revert RoundLocked();
         if (_activeUser != address(0)) revert Unauthorized();
         if (token == address(0)) revert InvalidAddress();
         if (!_acceptedPaymentToken[token]) revert UnsupportedPaymentToken();
         if (amount == 0) revert InvalidState();
+        uint256 balanceBefore = IERC20(token).balanceOf(address(this));
         SafeERC20.safeTransferFrom(IERC20(token), msg.sender, address(this), amount);
+        uint256 received = IERC20(token).balanceOf(address(this)) - balanceBefore;
+        if (received != amount) revert InvalidAmount();
         poolToken[token] += amount;
         _registerSupportedToken(token);
         emit PoolDeposited(token, amount);
@@ -401,9 +455,16 @@ contract VaultroJackpot is
         }
     }
 
-    function _registerTicket(address player, uint8[] calldata numbers) internal {
-        _userTickets[currentRoundId][player].push(numbers);
-        _roundTickets[currentRoundId].push(Ticket({player: player, roundId: currentRoundId, numbers: numbers}));
+    function _registerTicket(address player, uint8[] calldata numbers, address token, uint256 paidAmount) internal {
+        _ticketSalesByToken[currentRoundId][token] += paidAmount;
+        _userRefundAmounts[currentRoundId][player][token] += paidAmount;
+        if (!_userRefundTokenListed[currentRoundId][player][token]) {
+            _userRefundTokenListed[currentRoundId][player][token] = true;
+            _userRefundTokens[currentRoundId][player].push(token);
+        }
+        Ticket[] storage tickets = _roundTickets[currentRoundId];
+        tickets.push(Ticket({player: player, roundId: currentRoundId, numbers: numbers}));
+        _userTicketIndexes[currentRoundId][player].push(tickets.length - 1);
     }
 
     /**
@@ -425,23 +486,23 @@ contract VaultroJackpot is
         lockedUsdValue = usdValuePoolSnapshot;
         drawSalt = salt;
         drawCommitHash = keccak256(abi.encodePacked(salt));
+        delete _drawProgress[currentRoundId];
 
         emit DrawSaltPublished(currentRoundId, salt);
         emit DrawRequested(currentRoundId, targetBlock, drawCommitHash);
     }
 
     /**
-     * @notice Finalizes the locked round, derives winning numbers, and distributes prizes.
-     * @dev Permissionless once the entropy window closes: the salt was published in `PauseDraw`,
-     *      so anyone can submit that exact salt. Withholding/re-rolling is impossible because
-     *      the salt cannot change after the entropy blocks are mined. The seed mixes
-     *      `DRAW_ENTROPY_BLOCKS` consecutive block hashes, so a single block producer cannot
-     *      grind the result; all of them would have to collude. Draw finalization is disabled
-     *      while paused; user claims remain available at all times.
-     * @param salt Draw salt published by `PauseDraw` and validated here.
+     * @notice Fixes the winning numbers and begins bounded permissionless ticket scoring.
+     * @dev This function never allocates memory proportional to the number of tickets. It
+     *      scores at most `MAX_DRAW_BATCH_SIZE` tickets; callers continue with
+     *      `processDrawBatch` until scoring and token accounting finish.
+     * @param salt Salt published by `PauseDraw` and validated here.
      */
     function DrawPay(bytes32 salt) external nonReentrant whenNotPaused {
         if (!isRoundLocked) revert NotLocked();
+        IVaultroJackpot.DrawProgress storage progress = _drawProgress[currentRoundId];
+        if (progress.entropyGenerated || progress.refundMode) revert InvalidState();
         if (salt == bytes32(0) || salt != drawSalt || keccak256(abi.encodePacked(salt)) != drawCommitHash) {
             revert InvalidSalt();
         }
@@ -455,120 +516,266 @@ contract VaultroJackpot is
             bytes32 blockEntropy = blockhash(targetBlock + i);
             if (blockEntropy == bytes32(0)) revert InvalidBlockhash();
             entropy = keccak256(abi.encodePacked(entropy, blockEntropy));
-            unchecked {
-                ++i;
-            }
+            unchecked { ++i; }
         }
 
         uint256 roundId = currentRoundId;
         uint8[] memory drawnNumbers = new uint8[](TICKET_SIZE);
         uint256 seed = uint256(keccak256(abi.encodePacked(entropy, salt, roundId, address(this))));
-
-        uint256 pickedMask = 0;
-        uint256 count = 0;
-        uint256 nonce = 0;
+        uint256 pickedMask;
+        uint256 count;
+        uint256 nonce;
         while (count < TICKET_SIZE) {
-            uint8 num = uint8((uint256(keccak256(abi.encodePacked(seed, nonce))) % MAX_NUMBER) + 1);
-            uint256 mask = uint256(1) << num;
+            uint8 number = uint8((uint256(keccak256(abi.encodePacked(seed, nonce))) % MAX_NUMBER) + 1);
+            uint256 mask = uint256(1) << number;
             if ((pickedMask & mask) == 0) {
                 pickedMask |= mask;
-                drawnNumbers[count] = num;
-                count++;
+                drawnNumbers[count] = number;
+                ++count;
             }
-            nonce++;
+            ++nonce;
         }
 
         winningNumbers[roundId] = drawnNumbers;
-
-        uint256 roundTicketCount = _roundTickets[roundId].length;
-        address[] memory winners = new address[](roundTicketCount);
-        uint256[] memory quotasMatch6 = new uint256[](roundTicketCount);
-        uint256[] memory quotasMatch5 = new uint256[](roundTicketCount);
-        uint256[] memory quotasMatch4 = new uint256[](roundTicketCount);
-        uint256 uniqueCount = 0;
-        uint256 count6 = 0;
-        uint256 count5 = 0;
-        uint256 count4 = 0;
-
-        for (uint256 j = 0; j < roundTicketCount;) {
-            Ticket storage ticket = _roundTickets[roundId][j];
-            (uint256 q6, uint256 q5, uint256 q4) = _calculateWinningQuotas(ticket.numbers, pickedMask);
-            if (q6 + q5 + q4 != 0) {
-                uint256 winnerIndex = _findWinnerIndex(winners, uniqueCount, ticket.player);
-                if (winnerIndex == type(uint256).max) {
-                    winnerIndex = uniqueCount;
-                    winners[winnerIndex] = ticket.player;
-                    uniqueCount++;
-                }
-
-                quotasMatch6[winnerIndex] += q6;
-                quotasMatch5[winnerIndex] += q5;
-                quotasMatch4[winnerIndex] += q4;
-
-                count6 += q6;
-                count5 += q5;
-                count4 += q4;
-            }
-            unchecked {
-                ++j;
-            }
+        progress.entropyGenerated = true;
+        emit DrawNumbersGenerated(roundId, drawnNumbers);
+        _processDrawBatch(roundId, MAX_DRAW_BATCH_SIZE);
+        if (progress.ticketCursor == _roundTickets[roundId].length) {
+            _processDrawTokenBatch(roundId, MAX_FINALIZE_TOKEN_BATCH_SIZE);
         }
-
-        WinnerBuckets memory winnerBuckets = WinnerBuckets({
-            winners: winners,
-            quotasMatch6: quotasMatch6,
-            quotasMatch5: quotasMatch5,
-            quotasMatch4: quotasMatch4,
-            uniqueCount: uniqueCount,
-            count6: count6,
-            count5: count5,
-            count4: count4
-        });
-
-        rounds[roundId] = RoundInfo({
-            drawnNumbers: drawnNumbers,
-            totalTickets: roundTicketCount,
-            winners6: count6,
-            winners5: count5,
-            winners4: count4,
-            usdValuePoolSnapshot: lockedUsdValue,
-            timestamp: block.timestamp
-        });
-
-        _clearDrawState();
-        currentRoundId = roundId + 1;
-
-        uint256 supportedTokensLength = supportedTokens.length;
-        for (uint256 t = 0; t < supportedTokensLength;) {
-            address token = supportedTokens[t];
-            uint256 totalPool = token == address(0) ? poolNative : poolToken[token];
-
-            if (totalPool > 0) {
-                _settleRoundToken(roundId, token, totalPool, winnerBuckets);
-            }
-            unchecked {
-                ++t;
-            }
-        }
-
-        emit DrawExecuted(roundId, drawnNumbers, count6, count5, count4);
     }
 
     /**
-     * @notice Expires a draw after the blockhash finalization window elapsed.
-     * @dev Permissionless while unpaused. Keeps pool and tickets intact, only clearing the
-     *      expired draw lock. A new commitment publishes a fresh salt transparently, so an
-     *      expired draw cannot be used to re-roll a hidden outcome. User claims stay available.
+     * @notice Scores the next bounded range of tickets for the active draw.
+     * @param count Number of tickets to process, between one and `MAX_DRAW_BATCH_SIZE`.
      */
-    function ExpireDraw() external whenNotPaused {
+    function processDrawBatch(uint256 count) external nonReentrant whenNotPaused {
+        uint256 roundId = currentRoundId;
+        IVaultroJackpot.DrawProgress storage progress = _drawProgress[roundId];
+        if (!isRoundLocked || !progress.entropyGenerated || progress.refundMode || progress.finalized) {
+            revert DrawNotReady();
+        }
+        _processDrawBatch(roundId, count);
+        if (progress.ticketCursor == _roundTickets[roundId].length) {
+            _processDrawTokenBatch(roundId, MAX_FINALIZE_TOKEN_BATCH_SIZE);
+        }
+    }
+
+    function _processDrawBatch(uint256 roundId, uint256 count) internal {
+        if (count == 0 || count > MAX_DRAW_BATCH_SIZE) revert InvalidPageSize();
+        IVaultroJackpot.DrawProgress storage progress = _drawProgress[roundId];
+        VaultroJackpotMathLib.processTicketBatch(
+            roundId,
+            count,
+            _roundTickets[roundId],
+            _winnerQuotas[roundId],
+            progress,
+            winningNumbers[roundId]
+        );
+    }
+
+    /**
+     * @notice Processes the next bounded range of active pool tokens for the locked draw.
+     * @param count Number of active tokens to process, between one and `MAX_FINALIZE_TOKEN_BATCH_SIZE`.
+     */
+    function finalizeDrawTokenBatch(uint256 count) external nonReentrant whenNotPaused {
+        uint256 roundId = currentRoundId;
+        IVaultroJackpot.DrawProgress storage progress = _drawProgress[roundId];
+        if (!isRoundLocked || !progress.entropyGenerated || progress.refundMode || progress.finalized) {
+            revert DrawNotReady();
+        }
+        if (progress.ticketCursor != _roundTickets[roundId].length) revert DrawNotReady();
+        _processDrawTokenBatch(roundId, count);
+    }
+
+    function _processDrawTokenBatch(uint256 roundId, uint256 count) internal {
+        if (count == 0 || count > MAX_FINALIZE_TOKEN_BATCH_SIZE) revert InvalidPageSize();
+        IVaultroJackpot.DrawProgress storage progress = _drawProgress[roundId];
+        uint256 processed;
+
+        while (processed < count && progress.tokenCursor < supportedTokens.length) {
+            address token = supportedTokens[progress.tokenCursor];
+            uint256 totalPool = token == address(0) ? poolNative : poolToken[token];
+            if (totalPool > 0) _settleRoundToken(roundId, token, totalPool, progress.count6, progress.count5, progress.count4);
+
+            uint256 remainingPool = token == address(0) ? poolNative : poolToken[token];
+            if (remainingPool == 0) {
+                _unregisterSupportedToken(token);
+            } else {
+                progress.tokenCursor++;
+            }
+            unchecked { ++processed; }
+        }
+
+        emit DrawTokenBatchProcessed(roundId, processed, progress.tokenCursor);
+        if (progress.tokenCursor == supportedTokens.length) _completeDraw(roundId, progress);
+    }
+
+    function _completeDraw(uint256 roundId, IVaultroJackpot.DrawProgress storage progress) internal {
+        if (progress.finalized) revert InvalidState();
+        uint8[] memory drawnNumbers = winningNumbers[roundId];
+        rounds[roundId] = RoundInfo({
+            drawnNumbers: drawnNumbers,
+            totalTickets: _roundTickets[roundId].length,
+            winners6: progress.count6,
+            winners5: progress.count5,
+            winners4: progress.count4,
+            usdValuePoolSnapshot: lockedUsdValue,
+            timestamp: block.timestamp
+        });
+        progress.finalized = true;
+        _clearDrawState();
+        currentRoundId = roundId + 1;
+        emit DrawExecuted(roundId, drawnNumbers, progress.count6, progress.count5, progress.count4);
+    }
+
+    /**
+     * @notice Closes an unrevealed draw after its blockhash window and opens ticket refunds.
+     * @dev An expired draw is never recommitted, preventing entropy re-rolls. Ticket and pool
+     *      settlement proceeds in bounded batches; unspent sponsorship remains in the pool.
+     */
+    function ExpireDraw() external nonReentrant whenNotPaused {
         if (!isRoundLocked) revert NotLocked();
         if (targetBlock == 0) revert InvalidState();
+        IVaultroJackpot.DrawProgress storage progress = _drawProgress[currentRoundId];
+        if (progress.entropyGenerated || progress.refundMode) revert InvalidState();
         if (block.number <= targetBlock + DRAW_ENTROPY_BLOCKS - 1 + DRAW_FINALIZE_MAX_DELAY_BLOCKS) {
             revert DrawResetTooEarly();
         }
-        uint256 lockedTargetBlock = targetBlock;
-        _clearDrawState();
-        emit DrawReset(currentRoundId, lockedTargetBlock, block.number);
+        uint256 roundId = currentRoundId;
+        progress.refundMode = true;
+        emit DrawReset(roundId, targetBlock, block.number);
+        emit DrawRefundOpened(roundId, _roundTickets[roundId].length);
+        _processExpiredRefundBatch(roundId, MAX_DRAW_BATCH_SIZE);
+    }
+
+    /**
+     * @notice Reserves refunds for the next bounded range of sold tokens in an expired round.
+     * @param count Number of active tokens to process, between one and `MAX_DRAW_BATCH_SIZE`.
+     */
+    function processExpiredRefundBatch(uint256 count) external nonReentrant whenNotPaused {
+        uint256 roundId = currentRoundId;
+        if (!_drawProgress[roundId].refundMode) revert DrawNotReady();
+        _processExpiredRefundBatch(roundId, count);
+    }
+
+    function _processExpiredRefundBatch(uint256 roundId, uint256 count) internal {
+        if (count == 0 || count > MAX_DRAW_BATCH_SIZE) revert InvalidPageSize();
+        IVaultroJackpot.DrawProgress storage progress = _drawProgress[roundId];
+        if (!progress.refundMode || progress.entropyGenerated) revert DrawNotReady();
+
+        uint256 processed;
+        while (processed < count && progress.refundCursor < supportedTokens.length) {
+            address token = supportedTokens[progress.refundCursor];
+            _refundTokenProcessed[roundId][token] = true;
+            uint256 sales = _ticketSalesByToken[roundId][token];
+            if (sales > 0) {
+                if (token == address(0)) {
+                    if (poolNative < sales) revert InsufficientPoolBacking();
+                    poolNative -= sales;
+                } else {
+                    uint256 tokenPool = poolToken[token];
+                    if (tokenPool < sales) revert InsufficientPoolBacking();
+                    poolToken[token] = tokenPool - sales;
+                }
+                refundReserve[token] += sales;
+                delete _ticketSalesByToken[roundId][token];
+            }
+
+            uint256 remainingPool = token == address(0) ? poolNative : poolToken[token];
+            if (remainingPool == 0) {
+                _unregisterSupportedToken(token);
+            } else {
+                progress.refundCursor++;
+            }
+            unchecked { ++processed; }
+        }
+
+        emit DrawRefundBatchProcessed(roundId, processed, progress.refundCursor);
+        if (progress.refundCursor == supportedTokens.length) {
+            progress.finalized = true;
+            _clearDrawState();
+            currentRoundId = roundId + 1;
+        }
+    }
+
+    /**
+     * @notice Returns all of the caller's expired-round purchases in one payment token.
+     * @dev The owner pays gas. Sponsorship is excluded from the refundable sales total.
+     * @param roundId Expired round identifier.
+     * @param token Purchase token, or zero for native currency.
+     * @return amount Aggregated refund returned to the caller.
+     */
+    function refundExpiredTickets(uint256 roundId, address token)
+        external
+        nonReentrant
+        whenNotPaused
+        returns (uint256 amount)
+    {
+        IVaultroJackpot.DrawProgress storage progress = _drawProgress[roundId];
+        if (!progress.refundMode || !progress.finalized) revert DrawNotReady();
+        if (!_refundTokenProcessed[roundId][token]) revert DrawNotReady();
+        if (_refundClaimed[roundId][msg.sender][token]) revert InvalidState();
+        amount = _userRefundAmounts[roundId][msg.sender][token];
+        if (amount == 0 || refundReserve[token] < amount) revert InvalidState();
+        _refundClaimed[roundId][msg.sender][token] = true;
+        refundReserve[token] -= amount;
+        if (token == address(0)) {
+            (bool success, ) = payable(msg.sender).call{value: amount}("");
+            if (!success) revert NativePayoutFailed();
+        } else {
+            IERC20 asset = IERC20(token);
+            uint256 balanceBefore = asset.balanceOf(msg.sender);
+            SafeERC20.safeTransfer(asset, msg.sender, amount);
+            if (asset.balanceOf(msg.sender) - balanceBefore != amount) revert InvalidAmount();
+        }
+        emit TicketRefunded(roundId, msg.sender, token, amount);
+    }
+
+    /**
+     * @notice Returns the caller's recorded refund and whether its reserve is ready to claim.
+     * @dev The amount is cumulative paid ticket value; donations are never included.
+     * @param roundId Expired round identifier.
+     * @param user Ticket buyer whose refund state is queried.
+     * @param token Purchase token, or zero for native currency.
+     * @return amount Ticket value recorded for this buyer and token.
+     * @return processed True after the round's bounded refund accounting has reserved this token.
+     * @return claimed True if the buyer has already withdrawn this refund.
+     */
+    function getRefundableAmount(uint256 roundId, address user, address token)
+        external
+        view
+        override
+        returns (uint256 amount, bool processed, bool claimed)
+    {
+        amount = _userRefundAmounts[roundId][user][token];
+        processed = _refundTokenProcessed[roundId][token];
+        claimed = _refundClaimed[roundId][user][token];
+    }
+
+    /**
+     * @notice Returns a bounded page of tokens in which a buyer has purchases to refund.
+     * @dev This per-buyer list lets clients discover payment tokens independently of the current
+     *      accepted-token configuration, which may change after the purchase.
+     * @param roundId Expired round identifier.
+     * @param user Ticket buyer whose refund tokens are queried.
+     * @param start First token index.
+     * @param count Maximum number of entries, from one through `MAX_VIEW_PAGE_SIZE`.
+     * @return tokens Payment-token page; native currency is represented by the zero address.
+     */
+    function getUserRefundTokens(uint256 roundId, address user, uint256 start, uint256 count)
+        external
+        view
+        override
+        returns (address[] memory tokens)
+    {
+        address[] storage stored = _userRefundTokens[roundId][user];
+        uint256 length = _pageLength(stored.length, start, count);
+        tokens = new address[](length);
+        for (uint256 i = 0; i < length;) {
+            tokens[i] = stored[start + i];
+            unchecked { ++i; }
+        }
     }
 
     function _clearDrawState() internal {
@@ -589,6 +796,22 @@ contract VaultroJackpot is
     function claimPrize(uint256 roundId, address token) external nonReentrant returns (uint256 amount) {
         if (_activeUser != address(0)) revert Unauthorized();
         amount = _creditPrize(roundId, token, _getUser());
+    }
+
+    /**
+     * @notice Computes one user's unclaimed prize from their stored winning quotas.
+     * @dev Winner payouts are derived lazily, avoiding a settlement-time loop over every winner.
+     * @param roundId Completed round identifier.
+     * @param token Prize token address, or zero for native coin.
+     * @param winner Address whose prize is queried.
+     * @return amount Amount available to claim.
+     */
+    function claimable(uint256 roundId, address token, address winner) public view override returns (uint256 amount) {
+        if (_prizeClaimed[roundId][token][winner] || !_drawProgress[roundId].finalized) return 0;
+        IVaultroJackpot.WinnerQuotas storage quotas = _winnerQuotas[roundId][winner];
+        amount = (quotas.match6 * tierPrizes[roundId][token][6]) +
+            (quotas.match5 * tierPrizes[roundId][token][5]) +
+            (quotas.match4 * tierPrizes[roundId][token][4]);
     }
 
     /**
@@ -624,10 +847,10 @@ contract VaultroJackpot is
      * @return amount Claimed amount.
      */
     function _creditPrize(uint256 roundId, address token, address user) internal returns (uint256 amount) {
-        amount = claimable[roundId][token][user];
+        amount = claimable(roundId, token, user);
         if (amount == 0) revert NoClaimablePrize();
 
-        claimable[roundId][token][user] = 0;
+        _prizeClaimed[roundId][token][user] = true;
         claimableReserve[token] -= amount;
 
         if (token == address(0)) {
@@ -667,7 +890,7 @@ contract VaultroJackpot is
         if (to == address(0)) revert InvalidAddress();
 
         uint256 actualBalance = token == address(0) ? address(this).balance : IERC20(token).balanceOf(address(this));
-        uint256 accountedPool = (token == address(0) ? poolNative : poolToken[token]) + claimableReserve[token];
+        uint256 accountedPool = (token == address(0) ? poolNative : poolToken[token]) + claimableReserve[token] + refundReserve[token];
 
         if (actualBalance > accountedPool) {
             uint256 surplus = actualBalance - accountedPool;
@@ -682,14 +905,6 @@ contract VaultroJackpot is
     }
 
     /**
-     * @notice Returns the token registry ever seen by the jackpot pools.
-     * @return Supported token list, including zero address for native coin.
-     */
-    function getSupportedTokens() external view returns (address[] memory) {
-        return supportedTokens;
-    }
-
-    /**
      * @notice Returns whether an ERC-20 token is currently accepted for jackpot flows.
      * @param token ERC-20 token address.
      * @return True when the token is accepted.
@@ -699,48 +914,44 @@ contract VaultroJackpot is
     }
 
     /**
-     * @notice Returns the active accepted payment token list.
-     * @return tokens Filtered list of currently enabled ERC-20 payment tokens.
+     * @notice Returns one bounded page of active accepted ERC20 payment tokens.
+     * @param start First active accepted token index.
+     * @param count Maximum page size, from one through `MAX_VIEW_PAGE_SIZE`.
+     * @return tokens Active accepted token page.
      */
-    function getAcceptedPaymentTokens() external view returns (address[] memory tokens) {
-        uint256 activeCount = 0;
-        uint256 acceptedTokensLength = _acceptedPaymentTokensList.length;
-        for (uint256 i = 0; i < acceptedTokensLength;) {
-            if (_acceptedPaymentToken[_acceptedPaymentTokensList[i]]) activeCount++;
-            unchecked {
-                ++i;
-            }
-        }
-
-        tokens = new address[](activeCount);
-        uint256 out = 0;
-        for (uint256 i = 0; i < acceptedTokensLength;) {
-            address token = _acceptedPaymentTokensList[i];
-            if (_acceptedPaymentToken[token]) {
-                tokens[out] = token;
-                out++;
-            }
-            unchecked {
-                ++i;
-            }
+    function getAcceptedPaymentTokens(uint256 start, uint256 count)
+        external
+        view
+        override
+        returns (address[] memory tokens)
+    {
+        uint256 length = _pageLength(_acceptedPaymentTokensList.length, start, count);
+        tokens = new address[](length);
+        for (uint256 i = 0; i < length;) {
+            tokens[i] = _acceptedPaymentTokensList[start + i];
+            unchecked { ++i; }
         }
     }
 
     /**
-     * @notice Returns all current pool balances for every supported token.
-     * @return Pool info list with token addresses and current balances.
+     * @notice Returns one bounded page of live pool balances.
+     * @param start First active token index.
+     * @param count Maximum page size, from one through `MAX_VIEW_PAGE_SIZE`.
+     * @return pools Active pool balance page.
      */
-    function getAllPools() external view override returns (IVaultroJackpot.PoolInfo[] memory) {
-        uint256 supportedTokensLength = supportedTokens.length;
-        IVaultroJackpot.PoolInfo[] memory pools = new IVaultroJackpot.PoolInfo[](supportedTokensLength);
-        for (uint256 i = 0; i < supportedTokensLength;) {
-            address token = supportedTokens[i];
+    function getAllPools(uint256 start, uint256 count)
+        external
+        view
+        override
+        returns (IVaultroJackpot.PoolInfo[] memory pools)
+    {
+        uint256 length = _pageLength(supportedTokens.length, start, count);
+        pools = new IVaultroJackpot.PoolInfo[](length);
+        for (uint256 i = 0; i < length;) {
+            address token = supportedTokens[start + i];
             pools[i] = IVaultroJackpot.PoolInfo({token: token, balance: token == address(0) ? poolNative : poolToken[token]});
-            unchecked {
-                ++i;
-            }
+            unchecked { ++i; }
         }
-        return pools;
     }
 
     /**
@@ -773,39 +984,62 @@ contract VaultroJackpot is
      * @return tokens Tokens with recorded statistics in the round.
      * @return stats Token-level round statistics aligned with `tokens`.
      */
-    function getRoundTokenStatsBatch(uint256 roundId)
+    function getRoundTokenStatsBatch(uint256 roundId, uint256 start, uint256 count)
         external
         view
         override
         returns (address[] memory tokens, RoundTokenStats[] memory stats)
     {
-        tokens = _roundTokens[roundId];
-        stats = new RoundTokenStats[](tokens.length);
-        for (uint256 i = 0; i < tokens.length;) {
-            stats[i] = _roundTokenStats[roundId][tokens[i]];
-            unchecked {
-                ++i;
-            }
+        uint256 total = _roundTokens[roundId].length;
+        uint256 length = _pageLength(total, start, count);
+        tokens = new address[](length);
+        stats = new RoundTokenStats[](length);
+        for (uint256 i = 0; i < length;) {
+            address token = _roundTokens[roundId][start + i];
+            tokens[i] = token;
+            stats[i] = _roundTokenStats[roundId][token];
+            unchecked { ++i; }
         }
     }
 
     /**
      * @notice Returns the payment token list that participated in a round.
      * @param roundId Round identifier.
-     * @return Token list for the round.
+     * @return tokens Token page for the round.
      */
-    function getRoundTokens(uint256 roundId) external view override returns (address[] memory) {
-        return _roundTokens[roundId];
+    function getRoundTokens(uint256 roundId, uint256 start, uint256 count)
+        external
+        view
+        override
+        returns (address[] memory tokens)
+    {
+        uint256 length = _pageLength(_roundTokens[roundId].length, start, count);
+        tokens = new address[](length);
+        for (uint256 i = 0; i < length;) {
+            tokens[i] = _roundTokens[roundId][start + i];
+            unchecked { ++i; }
+        }
     }
 
     /**
      * @notice Returns all tickets purchased by one player in a given round.
      * @param roundId Round identifier.
      * @param player Player address.
-     * @return Ticket list for the player in the round.
+     * @return tickets Ticket page for the player in the round.
      */
-    function getUserTickets(uint256 roundId, address player) external view returns (uint8[][] memory) {
-        return _userTickets[roundId][player];
+    function getUserTickets(uint256 roundId, address player, uint256 start, uint256 count)
+        external
+        view
+        override
+        returns (Ticket[] memory tickets)
+    {
+        uint256[] storage indexes = _userTicketIndexes[roundId][player];
+        uint256 length = _pageLength(indexes.length, start, count);
+        tickets = new Ticket[](length);
+        for (uint256 i = 0; i < length;) {
+            tickets[i] = _roundTickets[roundId][indexes[start + i]];
+            unchecked { ++i; }
+        }
     }
 
     /**
@@ -824,8 +1058,9 @@ contract VaultroJackpot is
      * @return Round info batch.
      */
     function getBatchRounds(uint256 startId, uint256 count) external view returns (RoundInfo[] memory) {
-        RoundInfo[] memory results = new RoundInfo[](count);
-        for (uint256 i = 0; i < count;) {
+        uint256 length = _pageLength(currentRoundId, startId, count);
+        RoundInfo[] memory results = new RoundInfo[](length);
+        for (uint256 i = 0; i < length;) {
             results[i] = rounds[startId + i];
             unchecked {
                 ++i;
@@ -834,71 +1069,49 @@ contract VaultroJackpot is
         return results;
     }
 
-    function _calculateWinningQuotas(
-        uint8[] memory playerNumbers,
-        uint256 drawMask
-    ) internal pure returns (uint256 q6, uint256 q5, uint256 q4) {
-        uint256 matches = _countMatches(playerNumbers, drawMask);
-        uint256 ticketSize = playerNumbers.length;
-        uint256 misses = ticketSize - matches;
-
-        if (matches == 6) q6 = 1;
-        if (matches >= 5 && misses >= 1) q5 = _nCr(matches, 5) * _nCr(misses, 1);
-        if (matches >= 4 && misses >= 2) q4 = _nCr(matches, 4) * _nCr(misses, 2);
+    /**
+     * @notice Returns ticket and token processing cursors for a round.
+     * @param roundId Round identifier.
+     * @return ticketCursor Number of tickets already scored; remains zero in refund mode.
+     * @return ticketCount Total tickets in the round.
+     * @return tokenCursor Current active token cursor.
+     * @return tokenCount Current length of the active-token set; zero-balance entries are removed as processed.
+     * @return entropyGenerated Whether the winning numbers are fixed.
+     * @return refundMode Whether the expired round is processing ticket refunds.
+     * @return finalized Whether scoring/finalization or refund processing has completed.
+     */
+    function getDrawProgress(uint256 roundId)
+        external
+        view
+        override
+        returns (uint256 ticketCursor, uint256 ticketCount, uint256 tokenCursor, uint256 tokenCount, bool entropyGenerated, bool refundMode, bool finalized)
+    {
+        IVaultroJackpot.DrawProgress storage progress = _drawProgress[roundId];
+        return (
+            progress.ticketCursor,
+            _roundTickets[roundId].length,
+            progress.refundMode ? progress.refundCursor : progress.tokenCursor,
+            supportedTokens.length,
+            progress.entropyGenerated,
+            progress.refundMode,
+            progress.finalized
+        );
     }
 
-    function _nCr(uint256 n, uint256 r) internal pure returns (uint256) {
-        if (r > n) return 0;
-        if (r == 0 || r == n) return 1;
-        if (r > n - r) r = n - r;
-
-        uint256 result = 1;
-        for (uint256 i = 1; i <= r;) {
-            result = (result * (n - r + i)) / i;
-            unchecked {
-                ++i;
-            }
-        }
-        return result;
-    }
-
-    function _findWinnerIndex(address[] memory winners, uint256 length, address player) internal pure returns (uint256) {
-        for (uint256 i = 0; i < length;) {
-            if (winners[i] == player) return i;
-            unchecked {
-                ++i;
-            }
-        }
-        return type(uint256).max;
-    }
-
-    function _countMatches(uint8[] memory playerNumbers, uint256 drawMask) internal pure returns (uint256) {
-        uint256 matches = 0;
-        uint256 countedMask = 0;
-        for (uint256 i = 0; i < playerNumbers.length;) {
-            uint8 playerNum = playerNumbers[i];
-            uint256 playerMask = uint256(1) << playerNum;
-            if (
-                playerNum != 0 &&
-                playerNum <= MAX_NUMBER &&
-                (countedMask & playerMask) == 0 &&
-                (drawMask & playerMask) != 0
-            ) {
-                matches++;
-                countedMask |= playerMask;
-            }
-            unchecked {
-                ++i;
-            }
-        }
-        return matches;
+    function _pageLength(uint256 total, uint256 start, uint256 count) internal pure returns (uint256) {
+        if (count == 0 || count > MAX_VIEW_PAGE_SIZE) revert InvalidPageSize();
+        if (start >= total) return 0;
+        uint256 remaining = total - start;
+        return count < remaining ? count : remaining;
     }
 
     function _settleRoundToken(
         uint256 roundId,
         address token,
         uint256 totalPool,
-        WinnerBuckets memory winnerBuckets
+        uint256 count6,
+        uint256 count5,
+        uint256 count4
     ) internal {
         RoundTokenStats memory tokenStats = RoundTokenStats({
             poolBefore: 0,
@@ -912,28 +1125,28 @@ contract VaultroJackpot is
         });
         tokenStats.poolBefore = totalPool;
 
-        if (winnerBuckets.count6 > 0) {
+        if (count6 > 0) {
             uint256 prizePool = (totalPool * 80) / 100;
-            uint256 paid6Token = prizePool - (prizePool % winnerBuckets.count6);
-            tokenStats.prizePerWinner6 = paid6Token / winnerBuckets.count6;
+            uint256 paid6Token = prizePool - (prizePool % count6);
+            tokenStats.prizePerWinner6 = paid6Token / count6;
             tierPrizes[roundId][token][6] = tokenStats.prizePerWinner6;
             tokenStats.prizePaid6 = paid6Token;
             emit PrizeDistributed(roundId, token, 6, tokenStats.prizePerWinner6);
         }
 
-        if (winnerBuckets.count5 > 0) {
+        if (count5 > 0) {
             uint256 prizePool = (totalPool * 15) / 100;
-            uint256 paid5Token = prizePool - (prizePool % winnerBuckets.count5);
-            tokenStats.prizePerWinner5 = paid5Token / winnerBuckets.count5;
+            uint256 paid5Token = prizePool - (prizePool % count5);
+            tokenStats.prizePerWinner5 = paid5Token / count5;
             tierPrizes[roundId][token][5] = tokenStats.prizePerWinner5;
             tokenStats.prizePaid5 = paid5Token;
             emit PrizeDistributed(roundId, token, 5, tokenStats.prizePerWinner5);
         }
 
-        if (winnerBuckets.count4 > 0) {
+        if (count4 > 0) {
             uint256 prizePool = (totalPool * 5) / 100;
-            uint256 paid4Token = prizePool - (prizePool % winnerBuckets.count4);
-            tokenStats.prizePerWinner4 = paid4Token / winnerBuckets.count4;
+            uint256 paid4Token = prizePool - (prizePool % count4);
+            tokenStats.prizePerWinner4 = paid4Token / count4;
             tierPrizes[roundId][token][4] = tokenStats.prizePerWinner4;
             tokenStats.prizePaid4 = paid4Token;
             emit PrizeDistributed(roundId, token, 4, tokenStats.prizePerWinner4);
@@ -949,17 +1162,7 @@ contract VaultroJackpot is
         }
 
         _roundTokenStats[roundId][token] = tokenStats;
-
-        if (tokenStats.prizePaid6 + tokenStats.prizePaid5 + tokenStats.prizePaid4 > 0) {
-            _distributeAggregated(
-                roundId,
-                token,
-                winnerBuckets,
-                tokenStats.prizePerWinner6,
-                tokenStats.prizePerWinner5,
-                tokenStats.prizePerWinner4
-            );
-        }
+        claimableReserve[token] += tokenStats.prizePaid6 + tokenStats.prizePaid5 + tokenStats.prizePaid4;
 
         emit RoundTokenSettled(
             roundId,
@@ -982,31 +1185,5 @@ contract VaultroJackpot is
         // Intentionally left blank: direct native transfers are accepted as surplus only.
     }
 
-    function _distributeAggregated(
-        uint256 roundId,
-        address token,
-        WinnerBuckets memory winners,
-        uint256 prizePerQuota6,
-        uint256 prizePerQuota5,
-        uint256 prizePerQuota4
-    ) internal {
-        for (uint256 i = 0; i < winners.uniqueCount;) {
-            uint256 totalPayout =
-                (winners.quotasMatch6[i] * prizePerQuota6) +
-                (winners.quotasMatch5[i] * prizePerQuota5) +
-                (winners.quotasMatch4[i] * prizePerQuota4);
-
-            if (totalPayout != 0) {
-                address winner = winners.winners[i];
-                claimable[roundId][token][winner] += totalPayout;
-                claimableReserve[token] += totalPayout;
-                emit PrizeClaimable(roundId, token, winner, totalPayout);
-            }
-            unchecked {
-                ++i;
-            }
-        }
-    }
-
-    uint256[34] private __gap;
+    uint256[30] private __gap;
 }

@@ -22,12 +22,27 @@ export const VaultroJackpotABI = [
   },
   {
     "inputs": [],
+    "name": "DrawNotReady",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "DrawProcessingPending",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "DrawResetTooEarly",
     "type": "error"
   },
   {
     "inputs": [],
     "name": "DuplicateNumber",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "EmptyBatch",
     "type": "error"
   },
   {
@@ -68,6 +83,11 @@ export const VaultroJackpotABI = [
   {
     "inputs": [],
     "name": "InvalidInitialization",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "InvalidPageSize",
     "type": "error"
   },
   {
@@ -213,6 +233,31 @@ export const VaultroJackpotABI = [
       },
       {
         "indexed": false,
+        "internalType": "uint256",
+        "name": "fromInclusive",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "toExclusive",
+        "type": "uint256"
+      }
+    ],
+    "name": "DrawBatchProcessed",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
         "internalType": "uint8[]",
         "name": "winningNumbers",
         "type": "uint8[]"
@@ -237,6 +282,69 @@ export const VaultroJackpotABI = [
       }
     ],
     "name": "DrawExecuted",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint8[]",
+        "name": "winningNumbers",
+        "type": "uint8[]"
+      }
+    ],
+    "name": "DrawNumbersGenerated",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "processedCount",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "nextCursor",
+        "type": "uint256"
+      }
+    ],
+    "name": "DrawRefundBatchProcessed",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "ticketCount",
+        "type": "uint256"
+      }
+    ],
+    "name": "DrawRefundOpened",
     "type": "event"
   },
   {
@@ -306,6 +414,31 @@ export const VaultroJackpotABI = [
       }
     ],
     "name": "DrawSaltPublished",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "fromInclusive",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "toExclusive",
+        "type": "uint256"
+      }
+    ],
+    "name": "DrawTokenBatchProcessed",
     "type": "event"
   },
   {
@@ -676,6 +809,37 @@ export const VaultroJackpotABI = [
     "inputs": [
       {
         "indexed": true,
+        "internalType": "uint256",
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "player",
+        "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "token",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "amount",
+        "type": "uint256"
+      }
+    ],
+    "name": "TicketRefunded",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
         "internalType": "address",
         "name": "token",
         "type": "address"
@@ -782,6 +946,32 @@ export const VaultroJackpotABI = [
   },
   {
     "inputs": [],
+    "name": "MAX_DRAW_BATCH_SIZE",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "MAX_FINALIZE_TOKEN_BATCH_SIZE",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "MAX_NUMBER",
     "outputs": [
       {
@@ -796,6 +986,19 @@ export const VaultroJackpotABI = [
   {
     "inputs": [],
     "name": "MAX_TICKET_NUMBERS",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "MAX_VIEW_PAGE_SIZE",
     "outputs": [
       {
         "internalType": "uint256",
@@ -908,17 +1111,17 @@ export const VaultroJackpotABI = [
     "inputs": [
       {
         "internalType": "uint256",
-        "name": "",
+        "name": "roundId",
         "type": "uint256"
       },
       {
         "internalType": "address",
-        "name": "",
+        "name": "token",
         "type": "address"
       },
       {
         "internalType": "address",
-        "name": "",
+        "name": "winner",
         "type": "address"
       }
     ],
@@ -926,7 +1129,7 @@ export const VaultroJackpotABI = [
     "outputs": [
       {
         "internalType": "uint256",
-        "name": "",
+        "name": "amount",
         "type": "uint256"
       }
     ],
@@ -992,7 +1195,31 @@ export const VaultroJackpotABI = [
     "type": "function"
   },
   {
-    "inputs": [],
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "count",
+        "type": "uint256"
+      }
+    ],
+    "name": "finalizeDrawTokenBatch",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "start",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "count",
+        "type": "uint256"
+      }
+    ],
     "name": "getAcceptedPaymentTokens",
     "outputs": [
       {
@@ -1005,7 +1232,18 @@ export const VaultroJackpotABI = [
     "type": "function"
   },
   {
-    "inputs": [],
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "start",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "count",
+        "type": "uint256"
+      }
+    ],
     "name": "getAllPools",
     "outputs": [
       {
@@ -1022,7 +1260,7 @@ export const VaultroJackpotABI = [
           }
         ],
         "internalType": "struct IVaultroJackpot.PoolInfo[]",
-        "name": "",
+        "name": "pools",
         "type": "tuple[]"
       }
     ],
@@ -1085,6 +1323,94 @@ export const VaultroJackpotABI = [
         "internalType": "struct IVaultroJackpot.RoundInfo[]",
         "name": "",
         "type": "tuple[]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "roundId",
+        "type": "uint256"
+      }
+    ],
+    "name": "getDrawProgress",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "ticketCursor",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "ticketCount",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "tokenCursor",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "tokenCount",
+        "type": "uint256"
+      },
+      {
+        "internalType": "bool",
+        "name": "entropyGenerated",
+        "type": "bool"
+      },
+      {
+        "internalType": "bool",
+        "name": "refundMode",
+        "type": "bool"
+      },
+      {
+        "internalType": "bool",
+        "name": "finalized",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "address",
+        "name": "user",
+        "type": "address"
+      },
+      {
+        "internalType": "address",
+        "name": "token",
+        "type": "address"
+      }
+    ],
+    "name": "getRefundableAmount",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "amount",
+        "type": "uint256"
+      },
+      {
+        "internalType": "bool",
+        "name": "processed",
+        "type": "bool"
+      },
+      {
+        "internalType": "bool",
+        "name": "claimed",
+        "type": "bool"
       }
     ],
     "stateMutability": "view",
@@ -1237,6 +1563,16 @@ export const VaultroJackpotABI = [
         "internalType": "uint256",
         "name": "roundId",
         "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "start",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "count",
+        "type": "uint256"
       }
     ],
     "name": "getRoundTokenStatsBatch",
@@ -1303,13 +1639,23 @@ export const VaultroJackpotABI = [
         "internalType": "uint256",
         "name": "roundId",
         "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "start",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "count",
+        "type": "uint256"
       }
     ],
     "name": "getRoundTokens",
     "outputs": [
       {
         "internalType": "address[]",
-        "name": "",
+        "name": "tokens",
         "type": "address[]"
       }
     ],
@@ -1317,12 +1663,33 @@ export const VaultroJackpotABI = [
     "type": "function"
   },
   {
-    "inputs": [],
-    "name": "getSupportedTokens",
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "address",
+        "name": "user",
+        "type": "address"
+      },
+      {
+        "internalType": "uint256",
+        "name": "start",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "count",
+        "type": "uint256"
+      }
+    ],
+    "name": "getUserRefundTokens",
     "outputs": [
       {
         "internalType": "address[]",
-        "name": "",
+        "name": "tokens",
         "type": "address[]"
       }
     ],
@@ -1340,14 +1707,41 @@ export const VaultroJackpotABI = [
         "internalType": "address",
         "name": "player",
         "type": "address"
+      },
+      {
+        "internalType": "uint256",
+        "name": "start",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "count",
+        "type": "uint256"
       }
     ],
     "name": "getUserTickets",
     "outputs": [
       {
-        "internalType": "uint8[][]",
-        "name": "",
-        "type": "uint8[][]"
+        "components": [
+          {
+            "internalType": "address",
+            "name": "player",
+            "type": "address"
+          },
+          {
+            "internalType": "uint256",
+            "name": "roundId",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint8[]",
+            "name": "numbers",
+            "type": "uint8[]"
+          }
+        ],
+        "internalType": "struct IVaultroJackpot.Ticket[]",
+        "name": "tickets",
+        "type": "tuple[]"
       }
     ],
     "stateMutability": "view",
@@ -1516,6 +1910,75 @@ export const VaultroJackpotABI = [
       }
     ],
     "name": "poolToken",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "count",
+        "type": "uint256"
+      }
+    ],
+    "name": "processDrawBatch",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "count",
+        "type": "uint256"
+      }
+    ],
+    "name": "processExpiredRefundBatch",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "roundId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "address",
+        "name": "token",
+        "type": "address"
+      }
+    ],
+    "name": "refundExpiredTickets",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "amount",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "name": "refundReserve",
     "outputs": [
       {
         "internalType": "uint256",

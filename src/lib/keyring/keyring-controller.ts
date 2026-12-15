@@ -255,6 +255,7 @@ export class KeyringController {
           throw new Error('Cannot remove the primary account');
         }
         this.hdKeyring.removeAccount(address);
+         isolatedKeyManager.removeKey(normalizedAddress);
         return;
       }
     }
@@ -262,6 +263,7 @@ export class KeyringController {
     // Then try Simple keyring
     if (this.simpleKeyring) {
       this.simpleKeyring.removeAccount(address);
+       isolatedKeyManager.removeKey(normalizedAddress);
     }
   }
 
@@ -357,7 +359,7 @@ export class KeyringController {
   /**
    * Sign typed data (EIP-712)
    */
-  async signTypedData(address: string, domain: any, types: any, value: any): Promise<string> {
+  async signTypedData(address: string, domain: any, types: any, value: any, primaryType: string): Promise<string> {
     const normalizedAddress = address.toLowerCase();
 
     // Tenta assinar com HD keyring
@@ -366,13 +368,13 @@ export class KeyringController {
       const isInHD = hdAccounts.some((acc) => acc.address.toLowerCase() === normalizedAddress);
 
       if (isInHD) {
-        return await this.hdKeyring.signTypedData(address, domain, types, value);
+        return await this.hdKeyring.signTypedData(address, domain, types, value, primaryType);
       }
     }
 
     // Then try Simple keyring
     if (this.simpleKeyring) {
-      return await this.simpleKeyring.signTypedData(address, domain, types, value);
+      return await this.simpleKeyring.signTypedData(address, domain, types, value, primaryType);
     }
 
     throw new Error('Account not found in any keyring');

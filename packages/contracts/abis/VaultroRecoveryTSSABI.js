@@ -39,6 +39,11 @@ export const VaultroRecoveryTSSABI = [
   },
   {
     "inputs": [],
+    "name": "EmptyBatch",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "EmptySealedSeed",
     "type": "error"
   },
@@ -518,6 +523,19 @@ export const VaultroRecoveryTSSABI = [
   {
     "inputs": [],
     "name": "GUARDIAN_UPDATE_TIMELOCK",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "MAX_RECOVERYS",
     "outputs": [
       {
         "internalType": "uint256",

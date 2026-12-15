@@ -28,6 +28,8 @@ contract VaultroRecoveryTSS is
     uint256 public constant REVEAL_WINDOW = 48 hours;
     uint256 public constant RECOVERY_TIMELOCK = 24 hours;
     uint256 public constant GUARDIAN_UPDATE_TIMELOCK = 24 hours;
+    /// @notice Maximum guardian count accepted for bounded validation and recovery verification.
+    uint256 public constant MAX_RECOVERYS = 10;
 
     bytes32 private constant RECOVERY_APPROVAL_TYPEHASH =
         keccak256("RecoveryApproval(address account,address authorizedSigner,bytes32 sealedSeedHash,uint256 nonce)");
@@ -75,6 +77,8 @@ contract VaultroRecoveryTSS is
     error InvalidRecoveryGuardian();
     /// @notice Reverts when the guardian list contains duplicates.
     error DuplicateRecoveryGuardian();
+    /// @notice Reverts when a product gateway receives no inner calls.
+    error EmptyBatch();
     /// @notice Reverts when the sealed seed payload is empty.
     error EmptySealedSeed();
     /// @notice Reverts when the sealed seed does not match the stored commitment.
@@ -161,6 +165,7 @@ contract VaultroRecoveryTSS is
      * @return results Return payload list for each inner call.
      */
     function _multicall(address user, bytes[] calldata data) internal returns (bytes[] memory results) {
+        if (data.length == 0) revert EmptyBatch();
         if (user == address(0) || user != IVaultroSettler(vaultroSettler).activeIntentUser()) revert Unauthorized();
         results = new bytes[](data.length);
         _activeUser = user;
@@ -376,6 +381,7 @@ contract VaultroRecoveryTSS is
     {
         if (threshold == 0 || threshold > recoverys.length) revert InvalidThreshold();
         if (recoverys.length == 0) revert InvalidRecoverys();
+        if (recoverys.length > MAX_RECOVERYS) revert InvalidRecoverys();
         if (sealedSeed.length == 0) revert EmptySealedSeed();
 
         for (uint256 i = 0; i < recoverys.length;) {

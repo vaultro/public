@@ -15,6 +15,26 @@ interface IVaultroJackpot {
         uint8[] numbers;
     }
 
+    /// @notice Winning combination quotas accumulated for a player during bounded scoring.
+    struct WinnerQuotas {
+        uint256 match6;
+        uint256 match5;
+        uint256 match4;
+    }
+
+    /// @notice Monotonic cursors and aggregate counts for one draw's bounded settlement.
+    struct DrawProgress {
+        uint256 ticketCursor;
+        uint256 tokenCursor;
+        uint256 refundCursor;
+        uint256 count6;
+        uint256 count5;
+        uint256 count4;
+        bool entropyGenerated;
+        bool refundMode;
+        bool finalized;
+    }
+
     struct RoundInfo {
         /// @notice Drawn numbers for the round. Empty until draw execution is finalized.
         uint8[] drawnNumbers;
@@ -72,6 +92,20 @@ interface IVaultroJackpot {
     /// @param winners5 Total 5-hit winning quotas.
     /// @param winners4 Total 4-hit winning quotas.
     event DrawExecuted(uint256 indexed roundId, uint8[] winningNumbers, uint256 winners6, uint256 winners5, uint256 winners4);
+    /// @notice Emitted once entropy is fixed and bounded ticket scoring begins.
+    /// @param roundId Round whose winning numbers are now immutable.
+    /// @param winningNumbers The fixed winning numbers.
+    event DrawNumbersGenerated(uint256 indexed roundId, uint8[] winningNumbers);
+    /// @notice Emitted after one bounded range of tickets has been scored.
+    /// @param roundId Round being processed.
+    /// @param fromInclusive First ticket index processed.
+    /// @param toExclusive Next ticket index after the processed range.
+    event DrawBatchProcessed(uint256 indexed roundId, uint256 fromInclusive, uint256 toExclusive);
+    /// @notice Emitted after one bounded range of active pool tokens has been accounted.
+    /// @param roundId Round being finalized.
+    /// @param fromInclusive First token index processed.
+    /// @param toExclusive Next token index after the processed range.
+    event DrawTokenBatchProcessed(uint256 indexed roundId, uint256 fromInclusive, uint256 toExclusive);
     /// @notice Emitted at commit time, when the salt is published alongside its commitment.
     /// @param roundId Round whose salt is published.
     /// @param salt Salt used by `DrawPay`; fixed before the entropy blocks are mined.
@@ -81,6 +115,21 @@ interface IVaultroJackpot {
     /// @param targetBlock Target block of the expired draw.
     /// @param resetBlock Block at which the reset was executed.
     event DrawReset(uint256 indexed roundId, uint256 targetBlock, uint256 resetBlock);
+    /// @notice Emitted when an expired draw permanently closes and begins refund accounting.
+    /// @param roundId Expired round whose ticket purchases can be refunded.
+    /// @param ticketCount Number of tickets eligible for refunds.
+    event DrawRefundOpened(uint256 indexed roundId, uint256 ticketCount);
+    /// @notice Emitted after one bounded range of active payment-token pools has been processed for refunds.
+    /// @param roundId Expired round being processed.
+    /// @param processedCount Number of active token entries processed in the batch.
+    /// @param nextCursor Cursor for the next active token entry to process.
+    event DrawRefundBatchProcessed(uint256 indexed roundId, uint256 processedCount, uint256 nextCursor);
+    /// @notice Emitted when a user receives their aggregated refund for one expired round and token.
+    /// @param roundId Expired round containing the ticket.
+    /// @param player Ticket owner receiving the refund.
+    /// @param token Refunded token, or zero for native currency.
+    /// @param amount Total refunded ticket purchase amount for the buyer and token.
+    event TicketRefunded(uint256 indexed roundId, address indexed player, address indexed token, uint256 amount);
     /// @notice Emitted with the per-quota prize amount for one tier and token.
     /// @param roundId Completed round identifier.
     /// @param token Prize token address, or zero for native coin.
@@ -181,13 +230,16 @@ interface IVaultroJackpot {
         /// @notice Current tracked pool balance for the token in native token units.
         uint256 balance;
     }
-    /// @notice Returns live balances for every registered prize-pool token.
-    /// @dev This is the source of truth for current multi-token accumulation state.
-    /// @return Array of token/balance pairs.
-    function getAllPools() external view returns (PoolInfo[] memory);
-    /// @notice Returns ERC20 payment tokens currently allowed for ticket purchases.
-    /// @return tokens Active accepted ERC20 payment tokens.
-    function getAcceptedPaymentTokens() external view returns (address[] memory tokens);
+    /// @notice Returns one bounded page of live balances for registered prize-pool tokens.
+    /// @param start First token index to return.
+    /// @param count Maximum number of entries; must not exceed the contract page limit.
+    /// @return pools Page of token/balance pairs.
+    function getAllPools(uint256 start, uint256 count) external view returns (PoolInfo[] memory pools);
+    /// @notice Returns one bounded page of ERC20 payment tokens currently allowed for ticket purchases.
+    /// @param start First token index to return.
+    /// @param count Maximum number of entries; must not exceed the contract page limit.
+    /// @return tokens Page of accepted payment token addresses.
+    function getAcceptedPaymentTokens(uint256 start, uint256 count) external view returns (address[] memory tokens);
     /// @notice Returns whether an ERC20 payment token is enabled.
     /// @param token Token address to query.
     /// @return True if the token is accepted for ticket purchases / sponsorship.
@@ -249,6 +301,10 @@ interface IVaultroJackpot {
      * @return Amount reserved for outstanding prize claims.
      */
     function claimableReserve(address token) external view returns (uint256);
+    /// @notice Returns the amount reserved for refunds of expired tickets in one token.
+    /// @param token Token whose refund reserve is inspected.
+    /// @return Amount reserved for unclaimed ticket refunds.
+    function refundReserve(address token) external view returns (uint256);
 
     /**
      * @notice Returns the minimum payment amount accepted for one ticket token.
@@ -288,9 +344,53 @@ interface IVaultroJackpot {
      */
     function DrawPay(bytes32 salt) external;
     /**
-     * @notice Expires a locked draw whose blockhash window elapsed without finalization.
-     * @dev Permissionless while unpaused. Keeps tickets and pool balances intact so a new draw
-     *      can be committed with a transparently published salt. Claims stay available.
+     * @notice Scores the next bounded page of tickets after `DrawPay` generates winning numbers.
+     * @param count Number of tickets to process, from 1 through `MAX_DRAW_BATCH_SIZE`.
+     */
+    function processDrawBatch(uint256 count) external;
+    /**
+     * @notice Accounts for a bounded page of prize-pool tokens after all tickets are scored.
+     * @param count Number of tokens to process, from 1 through `MAX_FINALIZE_TOKEN_BATCH_SIZE`.
+     */
+    function finalizeDrawTokenBatch(uint256 count) external;
+    /**
+     * @notice Reserves ticket refunds for a bounded page of active payment tokens after `ExpireDraw`.
+     * @dev Donations remain in the pool; ticket-sale liabilities move to `refundReserve`.
+     * @param count Number of active tokens to process, from 1 through `MAX_DRAW_BATCH_SIZE`.
+     */
+    function processExpiredRefundBatch(uint256 count) external;
+    /**
+     * @notice Returns all of one user's expired-round ticket purchases in one token.
+     * @param roundId Expired round identifier.
+     * @param token Purchase token, or zero for native currency.
+     * @return amount Aggregated refund for the caller and token.
+     */
+    function refundExpiredTickets(uint256 roundId, address token) external returns (uint256 amount);
+    /**
+     * @notice Returns a user's recorded refund amount and its processing/claim state.
+     * @param roundId Expired round identifier.
+     * @param user Ticket buyer.
+     * @param token Purchase token, or zero for native currency.
+     * @return amount Amount the buyer can refund after reservation.
+     * @return processed Whether token accounting has reserved this token's refunds.
+     * @return claimed Whether the buyer already claimed this token's refund.
+     */
+    function getRefundableAmount(uint256 roundId, address user, address token)
+        external view returns (uint256 amount, bool processed, bool claimed);
+    /**
+     * @notice Returns a bounded page of payment tokens in which a buyer has expired-round tickets.
+     * @param roundId Expired round identifier.
+     * @param user Ticket buyer.
+     * @param start First token index.
+     * @param count Maximum number of entries, from one through `MAX_VIEW_PAGE_SIZE`.
+     * @return tokens Purchase tokens; zero address represents native currency.
+     */
+    function getUserRefundTokens(uint256 roundId, address user, uint256 start, uint256 count)
+        external view returns (address[] memory tokens);
+    /**
+     * @notice Closes a locked draw whose blockhash window elapsed without finalization.
+     * @dev Permissionless while unpaused. The same round cannot be recommitted; ticket sale
+     *      amounts are reserved for user-paid pull refunds, and donations remain in the pool.
      */
     function ExpireDraw() external;
     /**
@@ -335,7 +435,7 @@ interface IVaultroJackpot {
      * @param roundId Round identifier.
      * @return tokens Tokens with non-zero `poolBefore` during settlement.
      */
-    function getRoundTokens(uint256 roundId) external view returns (address[] memory tokens);
+    function getRoundTokens(uint256 roundId, uint256 start, uint256 count) external view returns (address[] memory tokens);
     /**
      * @notice Returns exact per-token settlement totals for a completed round.
      * @param roundId Round identifier.
@@ -349,7 +449,46 @@ interface IVaultroJackpot {
      * @return tokens Tokens settled in the round.
      * @return stats Token-level settlement snapshots aligned by index with `tokens`.
      */
-    function getRoundTokenStatsBatch(uint256 roundId) external view returns (address[] memory tokens, RoundTokenStats[] memory stats);
+    function getRoundTokenStatsBatch(uint256 roundId, uint256 start, uint256 count)
+        external
+        view
+        returns (address[] memory tokens, RoundTokenStats[] memory stats);
+
+    /**
+     * @notice Returns a bounded page of tickets purchased by a player in one round.
+     * @param roundId Round identifier.
+     * @param player Ticket owner.
+     * @param start Zero-based index within the player's ticket list.
+     * @param count Maximum number of entries; must not exceed the contract page limit.
+     * @return tickets Page of player tickets.
+     */
+    function getUserTickets(uint256 roundId, address player, uint256 start, uint256 count)
+        external
+        view
+        returns (Ticket[] memory tickets);
+    /**
+     * @notice Returns ticket and token processing cursors for one round.
+     * @param roundId Round identifier.
+     * @return ticketCursor Tickets scored so far; remains zero in refund mode.
+     * @return ticketCount Total tickets in the round.
+     * @return tokenCursor Active-token settlement cursor, or refund-token cursor when `refundMode` is true.
+     * @return tokenCount Current active-token-set length; zero-balance entries are removed as processed.
+     * @return entropyGenerated Whether winning numbers are fixed.
+     * @return refundMode Whether the round is closing via ticket refunds.
+     * @return finalized Whether settlement or refund reservation has completed.
+     */
+    function getDrawProgress(uint256 roundId)
+        external
+        view
+        returns (
+            uint256 ticketCursor,
+            uint256 ticketCount,
+            uint256 tokenCursor,
+            uint256 tokenCount,
+            bool entropyGenerated,
+            bool refundMode,
+            bool finalized
+        );
 
     /**
      * @notice Rescues surplus (unaccounted) balance for a single token.

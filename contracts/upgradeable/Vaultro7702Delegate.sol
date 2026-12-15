@@ -27,19 +27,28 @@ contract Vaultro7702Delegate is ReentrancyGuardTransient {
         keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
     bytes32 private constant NAME_HASH = keccak256("Vaultro7702Delegate");
     bytes32 private constant VERSION_HASH = keccak256("1");
+    /// @notice Maximum number of calls accepted in one signed batch.
+    uint256 public constant MAX_BATCH_CALLS = 12;
 
     /// @dev ERC-1271 success value and ERC-165 interface ids.
     bytes4 public constant ERC1271_MAGICVALUE = 0x1626ba7e;
     bytes4 private constant ERC1271_INVALID = 0xffffffff;
     bytes4 private constant ERC165_INTERFACE_ID = 0x01ffc9a7;
 
-    mapping(address => uint256) public nonce;
+    /// @notice Used unordered nonce bits for this delegated EOA.
+    /// @dev The signed nonce stores `wordPos` in its high 248 bits and `bitPos` in its low 8 bits.
+    mapping(uint248 => uint256) public nonceBitmap;
 
     /// @notice Emitted after a signed batch finished executing all of its calls.
     /// @param account Delegated account that authorized the batch.
     /// @param nonce Nonce consumed by the batch.
     /// @param callCount Number of calls executed in the batch.
     event BatchExecuted(address indexed account, uint256 indexed nonce, uint256 callCount);
+    /// @notice Emitted when the delegated account invalidates unordered nonces.
+    /// @param account Delegated account that invalidated the nonces.
+    /// @param wordPos Bitmap word position.
+    /// @param mask Bits marked unavailable.
+    event UnorderedNoncesInvalidated(address indexed account, uint248 indexed wordPos, uint256 mask);
     /// @notice Emitted for each individual call executed by the delegated account.
     /// @param account Delegated account that executed the call.
     /// @param target Contract that was called.
@@ -53,10 +62,15 @@ contract Vaultro7702Delegate is ReentrancyGuardTransient {
     /// @param recovered Address recovered from the signature.
     /// @param expected Address that was expected to have signed.
     error InvalidSignature(address recovered, address expected);
-    /// @notice Reverts when the supplied batch nonce does not match the stored nonce.
-    /// @param provided Nonce supplied by the caller.
-    /// @param expected Nonce currently expected by the contract.
-    error InvalidNonce(uint256 provided, uint256 expected);
+    /// @notice Reverts when the unordered nonce was already consumed or invalidated.
+    /// @param nonce Nonce supplied by the caller.
+    error InvalidNonce(uint256 nonce);
+    /// @notice Reverts when a batch is empty or contains too many calls.
+    error InvalidBatchLength();
+    /// @notice Reverts when a nonce invalidation is not called by the delegated account.
+    error UnauthorizedNonceInvalidation();
+    /// @notice Reverts when a nonce invalidation mask is zero.
+    error InvalidNonceMask();
     /// @notice Reverts when the batch deadline has passed.
     error Expired();
     /// @notice Reverts when a call targets the zero address.
@@ -69,31 +83,36 @@ contract Vaultro7702Delegate is ReentrancyGuardTransient {
     /**
      * @notice Executes a signed batch of calls on behalf of the delegated account.
      * @param calls Calls to execute with target, value and calldata.
-     * @param batchNonce Nonce protecting the batch against replay.
+     * @param nonce Unordered nonce protecting the batch against replay.
      * @param deadline Timestamp after which the batch is invalid.
      * @param signature EIP-712 signature authorizing the batch.
      * @return results Raw return data from each executed call.
      */
     function executeBatch(
         Call[] calldata calls,
-        uint256 batchNonce,
+        uint256 nonce,
         uint256 deadline,
         bytes calldata signature
     ) external payable nonReentrant returns (bytes[] memory results) {
         address account = address(this);
         if (block.timestamp > deadline) revert Expired();
-        uint256 expectedNonce = nonce[account];
-        if (batchNonce != expectedNonce) revert InvalidNonce(batchNonce, expectedNonce);
+        if (calls.length == 0 || calls.length > MAX_BATCH_CALLS) revert InvalidBatchLength();
+        uint248 wordPos = uint248(nonce >> 8);
+        uint8 bitPos = uint8(nonce);
+        uint256 bit = uint256(1) << bitPos;
+        uint256 bitmap = nonceBitmap[wordPos];
+        if ((bitmap & bit) != 0) revert InvalidNonce(nonce);
 
         if (msg.sender != account) {
             bytes32 callsHash = keccak256(abi.encode(calls));
-            bytes32 structHash = keccak256(abi.encode(EXECUTE_TYPEHASH, account, batchNonce, deadline, callsHash));
+            bytes32 structHash = keccak256(abi.encode(EXECUTE_TYPEHASH, account, nonce, deadline, callsHash));
             bytes32 digest = MessageHashUtils.toTypedDataHash(_domainSeparator(account), structHash);
             address recovered = digest.recover(signature);
             if (recovered != account) revert InvalidSignature(recovered, account);
         }
 
-        nonce[account] = expectedNonce + 1;
+        // Consume before external calls. Reverts later in the batch roll this write back atomically.
+        nonceBitmap[wordPos] = bitmap | bit;
         results = new bytes[](calls.length);
 
         for (uint256 i = 0; i < calls.length;) {
@@ -108,7 +127,21 @@ contract Vaultro7702Delegate is ReentrancyGuardTransient {
             }
         }
 
-        emit BatchExecuted(account, batchNonce, calls.length);
+        emit BatchExecuted(account, nonce, calls.length);
+    }
+
+    /**
+     * @notice Invalidates selected unordered nonces for this delegated account.
+     * @dev Callable directly by the account or through a self-call inside a signed batch.
+     *      Used bits cannot be cleared or reused.
+     * @param wordPos Bitmap word position encoded in the high 248 nonce bits.
+     * @param mask Bits to mark as unavailable.
+     */
+    function invalidateUnorderedNonces(uint248 wordPos, uint256 mask) external {
+        if (msg.sender != address(this)) revert UnauthorizedNonceInvalidation();
+        if (mask == 0) revert InvalidNonceMask();
+        nonceBitmap[wordPos] |= mask;
+        emit UnorderedNoncesInvalidated(address(this), wordPos, mask);
     }
 
     /**

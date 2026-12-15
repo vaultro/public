@@ -50,6 +50,11 @@ export const Vaultro7702DelegateABI = [
   },
   {
     "inputs": [],
+    "name": "InvalidBatchLength",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "InvalidCall",
     "type": "error"
   },
@@ -57,16 +62,16 @@ export const Vaultro7702DelegateABI = [
     "inputs": [
       {
         "internalType": "uint256",
-        "name": "provided",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "expected",
+        "name": "nonce",
         "type": "uint256"
       }
     ],
     "name": "InvalidNonce",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "InvalidNonceMask",
     "type": "error"
   },
   {
@@ -93,6 +98,11 @@ export const Vaultro7702DelegateABI = [
   {
     "inputs": [],
     "name": "Unauthorized",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "UnauthorizedNonceInvalidation",
     "type": "error"
   },
   {
@@ -152,6 +162,31 @@ export const Vaultro7702DelegateABI = [
     "type": "event"
   },
   {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "account",
+        "type": "address"
+      },
+      {
+        "indexed": true,
+        "internalType": "uint248",
+        "name": "wordPos",
+        "type": "uint248"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "mask",
+        "type": "uint256"
+      }
+    ],
+    "name": "UnorderedNoncesInvalidated",
+    "type": "event"
+  },
+  {
     "inputs": [],
     "name": "ERC1271_MAGICVALUE",
     "outputs": [
@@ -172,6 +207,19 @@ export const Vaultro7702DelegateABI = [
         "internalType": "bytes32",
         "name": "",
         "type": "bytes32"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "MAX_BATCH_CALLS",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
       }
     ],
     "stateMutability": "view",
@@ -245,7 +293,7 @@ export const Vaultro7702DelegateABI = [
       },
       {
         "internalType": "uint256",
-        "name": "batchNonce",
+        "name": "nonce",
         "type": "uint256"
       },
       {
@@ -268,6 +316,24 @@ export const Vaultro7702DelegateABI = [
       }
     ],
     "stateMutability": "payable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint248",
+        "name": "wordPos",
+        "type": "uint248"
+      },
+      {
+        "internalType": "uint256",
+        "name": "mask",
+        "type": "uint256"
+      }
+    ],
+    "name": "invalidateUnorderedNonces",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -297,12 +363,12 @@ export const Vaultro7702DelegateABI = [
   {
     "inputs": [
       {
-        "internalType": "address",
+        "internalType": "uint248",
         "name": "",
-        "type": "address"
+        "type": "uint248"
       }
     ],
-    "name": "nonce",
+    "name": "nonceBitmap",
     "outputs": [
       {
         "internalType": "uint256",

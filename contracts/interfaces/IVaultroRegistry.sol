@@ -62,6 +62,12 @@ interface IVaultroRegistry {
     function RELAYER_ROLE() external view returns (bytes32);
 
     /**
+     * @notice Returns the role identifier for explicitly supported settlement tokens.
+     * @return Role identifier granted only to reviewed exact-transfer, non-rebasing tokens.
+     */
+    function SETTLEMENT_TOKEN_ROLE() external view returns (bytes32);
+
+    /**
      * @notice Checks whether an account is allowed for a given role.
      * @param role Role identifier to check.
      * @param account Account to inspect.

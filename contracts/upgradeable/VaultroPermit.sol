@@ -76,6 +76,11 @@ contract VaultroPermit is ReentrancyGuardTransient {
     /// @notice Reverts when a native-coin or ERC-20 transfer fails.
     error TransferFailed();
 
+    /// @notice Reverts when an ERC-20 transfer delivers a different amount than requested.
+    /// @param expected Exact amount requested by the Settler.
+    /// @param received Amount actually credited to the Settler.
+    error UnsupportedTokenTransfer(uint256 expected, uint256 received);
+
     modifier onlySettler() {
         if (msg.sender != settler) revert Unauthorized();
         _;
@@ -135,7 +140,10 @@ contract VaultroPermit is ReentrancyGuardTransient {
         }
         allowance[user][token] = remaining;
 
+        uint256 settlerBalanceBefore = IERC20(token).balanceOf(settler);
         IERC20(token).safeTransferFrom(user, settler, amount);
+        uint256 received = IERC20(token).balanceOf(settler) - settlerBalanceBefore;
+        if (received != amount) revert UnsupportedTokenTransfer(amount, received);
         emit AllowanceConsumed(user, token, amount, remaining);
     }
 

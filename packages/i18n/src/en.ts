@@ -13,6 +13,7 @@ export interface Translation {
     activated?: string; deactivated?: string; changePinTitle?: string; currentPin?: string;
     newPin?: string; changePin?: string; pinChanged?: string; revoke?: string; revoked?: string;
     error?: string; success?: string; payWithCard?: string; pinForPayment?: string; prepareAll?: string; biometricFailed?: string;
+    feeEstimateUnavailable?: string;
   };
   preview?: {
     title?: string;
@@ -758,6 +759,7 @@ export interface Translation {
     priceUnavailable?: string;
     nativeToken?: string;
     chartUnavailable?: string;
+    chartLoadFailed?: string;
     hours24?: string;
     range1d?: string;
     range7d?: string;
@@ -800,6 +802,8 @@ export interface Translation {
     FEE_TOKEN_BLOCKED?: string;
     FEE_TOKEN_PENDING_LIMIT?: string;
     HARDWARE_ONE_TIME_APPROVE_REQUIRED?: string;
+    EIP7702_AUTHORIZATION_REQUIRED?: string;
+    UNSUPPORTED_SETTLEMENT_TOKEN?: string;
     CHAIN_NOT_SUPPORTED?: string;
     INVALID_INTENT?: string;
     INVALID_INTENT_SELECTOR?: string;
@@ -852,6 +856,7 @@ export interface Translation {
     swap?: string;
     bridge?: string;
     jackpot?: string;
+    jackpotTicketPurchased?: string;
     approve?: string;
     revoke?: string;
     contract?: string;
@@ -868,6 +873,7 @@ export interface Translation {
     recovery?: string;
     confirmed?: string;
     pending?: string;
+    confirming?: string;
     failed?: string;
     paid?: string;
     cancelled?: string;
@@ -1252,6 +1258,10 @@ export interface Translation {
     winner?: string;
     noWinner?: string;
     drawPending?: string;
+    refundsAvailable?: string;
+    claimRefund?: string;
+    refundClaimed?: string;
+    refundGasNotice?: string;
     ticketsPurchased?: string;
     insufficientFunds?: string;
     numbersRange?: string;
@@ -1361,6 +1371,7 @@ export const en: Translation = {
     version: 'Applet version',
     activateTitle: 'Networks and tokens',
     activateHint: 'Activate gasless payments for a network/token pair.',
+    feeEstimateUnavailable: 'A reliable cost estimate is not available before setup.',
     network: 'Network',
     token: 'Token',
     selectToken: 'Select token',
@@ -2205,6 +2216,7 @@ export const en: Translation = {
     receive: 'Receive',
     priceUnavailable: 'Price unavailable',
     chartUnavailable: 'Chart data unavailable',
+    chartLoadFailed: 'Unable to load chart data',
     nativeToken: 'Native Token',
     hours24: '24H',
     range1d: '1D',
@@ -2255,6 +2267,10 @@ export const en: Translation = {
     FEE_TOKEN_PENDING_LIMIT: 'Too many payments are still in progress. Wait a moment and try again.',
     HARDWARE_ONE_TIME_APPROVE_REQUIRED:
       'For hardware wallets, this token needs one approval before first use. Turn off Gasless mode, approve it once, then try again.',
+    EIP7702_AUTHORIZATION_REQUIRED:
+      'This wallet or network cannot authorize the first gasless transaction. Use a wallet and network that support EIP-7702.',
+    UNSUPPORTED_SETTLEMENT_TOKEN:
+      'This token is not enabled for Vaultro settlement. Use an exact-transfer token approved for this network.',
     CHAIN_NOT_SUPPORTED: "This network isn't supported for this action. Switch to a supported network and try again.",
     INVALID_INTENT: "We couldn't process this request. Check the details and try again.",
     INVALID_INTENT_SELECTOR: "This action isn't available for the selected asset. Check your selection and try again.",
@@ -2294,6 +2310,7 @@ export const en: Translation = {
     swap: 'Swap',
     bridge: 'Bridge',
     jackpot: 'Jackpot',
+    jackpotTicketPurchased: 'Ticket purchased',
     approve: 'Approve',
     revoke: 'Revoke',
     contract: 'Contract',
@@ -2310,6 +2327,7 @@ export const en: Translation = {
     recovery: 'Recovery',
     confirmed: 'Confirmed',
     pending: 'Pending',
+    confirming: 'Confirming',
     failed: 'Failed',
     paid: 'Paid',
     cancelled: 'Cancelled',
@@ -2704,6 +2722,10 @@ export const en: Translation = {
     winner: 'You Won!',
     noWinner: 'No Winner - Jackpot Accumulated',
     drawPending: 'Draw Processing',
+    refundsAvailable: 'Expired ticket refund',
+    claimRefund: 'Claim Refund',
+    refundClaimed: 'Refund claimed',
+    refundGasNotice: 'Claiming a refund requires a network transaction and network fee.',
     ticketsPurchased: 'Ticket Purchased!',
     insufficientFunds: 'Insufficient funds to play',
     numbersRange: 'Numbers must be between 1 and 30',
